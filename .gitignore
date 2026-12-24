@@ -1,0 +1,40 @@
+# Unreal Engine 5 Build & Cache
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+Platforms/
+
+# IDE & Project Files
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+.vs/
+.vscode/
+.idea/
+*.xcworkspace
+*.xcodeproj
+Makefile
+CMakeLists.txt
+.qmake.stash
+*.pro
+*.pri
+*.kdev4
+
+# OS & Temp
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+*.bak
+*.dmp
+*~
+
+# Crash reports & local exports
+CrashReportClient/
+Releases/
+Archives/
