@@ -28,3 +28,6 @@
 
 # Documents
 *.pdf filter=lfs diff=lfs merge=lfs -text
+
+# Lightweight UI / README emblems stored directly in Git for GitHub rendering
+Assets/UI/*.png -filter -diff -merge binary

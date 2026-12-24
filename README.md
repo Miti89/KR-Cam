@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="Assets/UI/T_74Div_Insignia.png" alt="제74보병사단 정식 부대 마크" width="140" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="Assets/UI/T_74Div_Insignia_Subdued.png" alt="제74보병사단 야전 위장 부대 마크" width="140" />
+</p>
+
 # KR-Cam — 제74보병사단: 피의 평화 (가제)
 
 대한민국 육군 가상 향토사단 **제74보병사단 직할 기동대대 1중대 1소대**를 배경으로 한 한국형 극사실주의 바디캠(Bodycam) 싱글 플레이 택티컬 FPS 프로젝트입니다.
@@ -12,6 +18,9 @@
 ## 저장소 구조
 ```text
 KR-Cam/
+├── Assets/UI/
+│   ├── T_74Div_Insignia.png          # 제74보병사단 정식 컬러 부대 마크 (1024px RGBA)
+│   └── T_74Div_Insignia_Subdued.png  # 전투복 벨크로용 야전 위장 마크 (1024px RGBA)
 ├── docs/
 │   ├── PLAN.md              # 12주 Ch.1 Vertical Slice 및 5챕터 확장 로드맵
 │   ├── GDD_74DIV.md         # 세계관, 등장인물, 호칭 규칙, 5챕터 시나리오 & Ch.1 대본
