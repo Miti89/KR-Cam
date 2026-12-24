@@ -16,14 +16,16 @@ KR-Cam/
 │   ├── PLAN.md              # 12주 Ch.1 Vertical Slice 및 5챕터 확장 로드맵
 │   ├── GDD_74DIV.md         # 세계관, 등장인물, 호칭 규칙, 5챕터 시나리오 & Ch.1 대본
 │   ├── ASSET_CHECKLIST.md   # Fab 템플릿, 무기, SFX, AI 파이프라인 체크리스트
-│   └── RCAM_VISUAL_SPEC.md  # M_PP_RCam 포스트 프로세스, UMG HUD, 멀미 완화 규격
+│   ├── RCAM_VISUAL_SPEC.md  # M_PP_RCam 포스트 프로세스, UMG HUD, 멀미 완화 규격
+│   └── CH1_LEVEL_DESIGN.md  # Ch.1 해안 방파제·어촌 창고 평면도 및 시퀀스 트리거 가이드
 ├── Data/
 │   └── DT_Dialogue_Ch1.csv  # Ch.1 Scene 1~3 대본 (UE5 DataTable 임포트용)
 ├── Source/KRCam/            # UE5 C++ 코어 모듈 초안
 │   ├── RCam/                # R-CAM 헬멧캠 상태 머신·배터리·HUD 데이터
 │   ├── UI/                  # WBP_RCamHUD용 UMG 위젯 C++ 베이스
 │   ├── Vehicle/             # 현마(K151) Spline 주행·방탄유리 균열 데칼 액터
-│   ├── Dialogue/            # 대사·무전·개인폰 통화 DataTable 구조체
+│   ├── Dialogue/            # 대사·무전 DataTable 구조체 및 자동 체이닝 WorldSubsystem
+│   ├── Chapters/            # Ch.1 Scene 1~3 진행 오케스트레이터(ACh1SequenceDirector)
 │   └── Team/                # 진영(Faction) 및 Ch.4 삼파전 대비 Team ID 정의
 ├── .gitignore               # UE5 전용 무시 규칙
 └── .gitattributes           # UE5 바이너리 에셋 Git LFS 규칙
