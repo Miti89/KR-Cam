@@ -21,6 +21,8 @@ KR-Cam/
 ├── Assets/UI/
 │   ├── T_74Div_Insignia.png          # 제74보병사단 정식 컬러 부대 마크 (1024px RGBA)
 │   └── T_74Div_Insignia_Subdued.png  # 전투복 벨크로용 야전 위장 마크 (1024px RGBA)
+├── prototype/
+│   └── index.html                    # 브라우저에서 바로 실행 가능한 Ch.1 WebGL 바디캠 프로토타입
 ├── docs/
 │   ├── PLAN.md              # 12주 Ch.1 Vertical Slice 및 5챕터 확장 로드맵
 │   ├── GDD_74DIV.md         # 세계관, 등장인물, 호칭 규칙, 5챕터 시나리오 & Ch.1 대본

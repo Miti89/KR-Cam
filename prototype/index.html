@@ -1,0 +1,2524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KR-Cam — 제74보병사단: 피의 평화 | Ch.1 오인 신고 프로토타입</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230e3fa6' stroke='%23f8fafc' stroke-width='4'/%3E%3Ctext x='32' y='42' font-family='sans-serif' font-weight='900' font-size='28' fill='%23fff' text-anchor='middle'%3E74%3C/text%3E%3C/svg%3E" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #090d12;
+      --card: #111720;
+      --foreground: #e6edf3;
+      --muted-foreground: #8b949e;
+      --border: #26303d;
+      --primary: #dc2626;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    canvas { display: block; touch-action: none; }
+    .mono-num { font-variant-numeric: tabular-nums; }
+    @keyframes recPulse {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
+    }
+    .rec-blink { animation: recPulse 1.2s infinite; }
+    .crt-scanlines {
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.14) 3px,
+        rgba(0, 0, 0, 0.14) 4px
+      );
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-3 sm:p-4">
+  <div class="max-w-5xl mx-auto space-y-3 min-w-0">
+
+    <!-- Top Header Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--border)]">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Faithful Vector Replica of Official 74th Infantry Division Patch -->
+        <svg viewBox="0 0 120 120" class="w-10 h-10 shrink-0 drop-shadow" aria-label="제74보병사단 부대 마크">
+          <defs>
+            <radialGradient id="div74Blue" cx="45%" cy="40%" r="60%">
+              <stop offset="0%" stop-color="#144bc4"/>
+              <stop offset="100%" stop-color="#092975"/>
+            </radialGradient>
+          </defs>
+          <circle cx="60" cy="60" r="56" fill="#eef2f6" stroke="#c8d0db" stroke-width="2"/>
+          <circle cx="60" cy="60" r="51" fill="url(#div74Blue)"/>
+          <circle cx="60" cy="60" r="46" fill="none" stroke="#f1f5f9" stroke-width="2.4"/>
+          <path d="M23 44 C26 32 34 29 44 29 L70 29 L38 93 L25 87 L52 40 L37 40 C33 40 31 42 30 45 Z" fill="#f8fafc"/>
+          <path d="M77 21 L92 31 L92 64 L103 64 L101 76 L92 76 L92 93 L79 97 L79 76 L48 76 L77 21 Z M79 40 L63 64 L79 64 Z" fill="#f8fafc"/>
+        </svg>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">
+            제74보병사단: 피의 평화 <span class="font-normal text-[var(--muted-foreground)]">— Ch.1 [01:30] 오인 신고 프로토타입</span>
+          </h1>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">
+            WebGL 바디캠 셰이더 · K2C1 프리 에임 · 현마(K151) 출동/후진 이탈 · 프로시저럴 오디오
+          </p>
+        </div>
+      </div>
+
+      <!-- Scene Jump / Quick Controls -->
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button id="btnJumpS1" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">S1 출동</button>
+        <button id="btnJumpS2" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">S2 창고 앞</button>
+        <button id="btnJumpS3" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition">S3 교전 바로가기</button>
+        <button id="btnMute" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition font-mono">SFX ON</button>
+      </div>
+    </header>
+
+    <!-- Main 16:9 Bodycam Viewport -->
+    <div id="viewportWrap" class="relative w-full aspect-video rounded-lg overflow-hidden border border-[var(--border)] bg-black shadow-xl">
+      <!-- Primary Output Canvas (WebGL Post-Process or 2D fallback) -->
+      <canvas id="glCanvas" width="960" height="540" class="w-full h-full cursor-crosshair"></canvas>
+      <!-- Subtle Scanline Overlay -->
+      <div class="pointer-events-none absolute inset-0 crt-scanlines opacity-35"></div>
+
+      <!-- Diegetic R-CAM Top Overlay HUD (Visible during gameplay) -->
+      <div id="rcamHud" class="hidden pointer-events-none absolute inset-x-0 top-0 p-2.5 sm:p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono mono-num" style="color: rgba(235,242,235,0.92); text-shadow: 0 1px 3px rgba(0,0,0,0.95);">
+        <div class="flex items-center gap-2 bg-black/45 px-2.5 py-1 rounded-sm border border-white/10">
+          <span id="recDot" class="inline-block w-2.5 h-2.5 rounded-full rec-blink" style="background:#ef4444; box-shadow: 0 0 8px #ef4444;"></span>
+          <span id="hudHeaderText">74DIV-MOB-1PLT // R-CAM v1.2 | 01:32:14 | ● LIVE (지휘통제실 연결됨) | BAT 98%</span>
+        </div>
+        <div id="hudCamStatus" class="hidden sm:flex items-center gap-2 bg-black/45 px-2 py-1 rounded-sm border border-white/10 text-[11px]" style="color: rgba(210,225,210,0.8);">
+          <span>ISO 6400</span>
+          <span>•</span>
+          <span>F/2.0</span>
+          <span>•</span>
+          <span id="hudFlashTag">LIGHT OFF</span>
+        </div>
+      </div>
+
+      <!-- Subtle Damage / Low HP Vignette -->
+      <div id="damageOverlay" class="pointer-events-none absolute inset-0 transition-opacity duration-150 opacity-0" style="box-shadow: inset 0 0 95px 28px rgba(185, 20, 20, 0.85);"></div>
+
+      <!-- Optional Accessibility Center Dot -->
+      <div id="centerDot" class="hidden pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-white/55 border border-black/60"></div>
+
+      <!-- Interactive Context Prompt (Diegetic minimal) -->
+      <div id="contextPrompt" class="hidden pointer-events-none absolute left-1/2 bottom-16 sm:bottom-20 -translate-x-1/2 px-3 py-1.5 rounded bg-black/70 border border-white/25 text-xs font-mono tracking-wide" style="color:#f8fafc;">
+      </div>
+
+      <!-- Subtitle Overlay (Dry Korean military dialogue) -->
+      <div id="subtitleBox" class="hidden pointer-events-none absolute inset-x-4 sm:inset-x-12 bottom-3 sm:bottom-5 flex justify-center">
+        <div id="subtitleText" class="px-3.5 py-1.5 rounded bg-black/70 text-center text-xs sm:text-sm leading-snug max-w-2xl border border-white/10" style="color:#f3f4f6; text-shadow: 0 1px 2px #000;">
+        </div>
+      </div>
+
+      <!-- Boot / Start Overlay -->
+      <div id="startOverlay" class="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-black/88 backdrop-blur-sm z-20">
+        <svg viewBox="0 0 120 120" class="w-20 h-20 sm:w-24 sm:h-24 mb-3 drop-shadow-lg">
+          <defs>
+            <radialGradient id="div74BlueLg" cx="45%" cy="40%" r="60%">
+              <stop offset="0%" stop-color="#144bc4"/>
+              <stop offset="100%" stop-color="#092975"/>
+            </radialGradient>
+          </defs>
+          <circle cx="60" cy="60" r="56" fill="#eef2f6" stroke="#c8d0db" stroke-width="2"/>
+          <circle cx="60" cy="60" r="51" fill="url(#div74BlueLg)"/>
+          <circle cx="60" cy="60" r="46" fill="none" stroke="#f1f5f9" stroke-width="2.4"/>
+          <path d="M23 44 C26 32 34 29 44 29 L70 29 L38 93 L25 87 L52 40 L37 40 C33 40 31 42 30 45 Z" fill="#f8fafc"/>
+          <path d="M77 21 L92 31 L92 64 L103 64 L101 76 L92 76 L92 93 L79 97 L79 76 L48 76 L77 21 Z M79 40 L63 64 L79 64 Z" fill="#f8fafc"/>
+        </svg>
+        <div class="font-mono text-xs tracking-widest uppercase mb-1" style="color:#94a3b8;">
+          ROK ARMY 74TH INFANTRY DIVISION // R-CAM v1.2 FIELD TRIAL
+        </div>
+        <h2 class="text-xl sm:text-2xl font-bold tracking-tight mb-1" style="color:#f8fafc;">
+          제74보병사단: 피의 평화
+        </h2>
+        <p class="text-xs sm:text-sm max-w-md mb-4 leading-relaxed" style="color:#cbd5e1;">
+          Chapter 1 [01:30] 〈오인 신고〉 — 해안 방파제 &amp; 어촌 창고<br/>
+          김선재 하사(1중대 보급관) 헬멧 측면 R-CAM 녹화 기록
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono mb-5 max-w-lg w-full" style="color:#cbd5e1;">
+          <div class="bg-white/5 border border-white/10 rounded px-2 py-1.5"><span style="color:#f8fafc;">WASD</span> 이동</div>
+          <div class="bg-white/5 border border-white/10 rounded px-2 py-1.5"><span style="color:#f8fafc;">마우스</span> 프리 에임/사격</div>
+          <div class="bg-white/5 border border-white/10 rounded px-2 py-1.5"><span style="color:#f8fafc;">R / F / C</span> 장전·라이트·엄폐</div>
+          <div class="bg-white/5 border border-white/10 rounded px-2 py-1.5"><span style="color:#f8fafc;">E / 우클릭</span> 상호작용·ADS</div>
+        </div>
+        <button id="btnStartGame" class="px-5 py-2.5 rounded font-mono text-sm font-semibold tracking-wide transition cursor-pointer" style="background:#dc2626; color:#ffffff; box-shadow: 0 0 24px rgba(220,38,38,0.45);">
+          ● R-CAM 전원 켜기 — 출동 시작
+        </button>
+      </div>
+
+      <!-- Mission Clear / KIA Overlay -->
+      <div id="endOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-black/90 backdrop-blur-sm z-20">
+        <div id="endBadge" class="font-mono text-xs tracking-widest uppercase px-2.5 py-1 rounded border mb-2"></div>
+        <h2 id="endTitle" class="text-xl sm:text-2xl font-bold mb-2" style="color:#f8fafc;"></h2>
+        <p id="endDesc" class="text-xs sm:text-sm max-w-lg mb-4 leading-relaxed" style="color:#cbd5e1;"></p>
+        <div id="endStats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono mb-5 max-w-lg w-full"></div>
+        <div class="flex flex-wrap gap-2 justify-center">
+          <button id="btnRetryCheckpoint" class="px-4 py-2 rounded font-mono text-xs font-semibold cursor-pointer" style="background:#dc2626; color:#fff;">
+            Scene 3 교전 재시도
+          </button>
+          <button id="btnReplayAll" class="px-4 py-2 rounded font-mono text-xs font-semibold border cursor-pointer" style="background:rgba(255,255,255,0.08); color:#f8fafc; border-color:rgba(255,255,255,0.2);">
+            Ch.1 처음부터 다시 출동
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tactical Status Strip & Quick Touch/Click Actions (Outside pure bodycam viewport) -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <!-- Objective & Squad Status -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">작전 목표</span>
+          <span id="stagePill" class="font-mono px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">대기 중</span>
+        </div>
+        <p id="objectiveText" class="text-sm font-medium leading-snug">
+          R-CAM 전원을 켜고 해안 방파제 오인 신고 현장으로 출동하십시오.
+        </p>
+        <div class="flex flex-wrap gap-1.5 pt-1 text-xs font-mono">
+          <span id="weaponPill" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)]">K2C1: 탄창 미결합</span>
+          <span id="stancePill" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)]">탑승 중</span>
+          <span id="hpPill" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)]">체력 100%</span>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons (Works with Mouse / Mobile / Keyboard) -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-2">
+        <div class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">전술 단축 조작</div>
+        <div class="grid grid-cols-2 gap-1.5 text-xs font-mono">
+          <button id="actInteract" class="px-2.5 py-2 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition text-left">
+            <span class="font-bold">[E]</span> 상호작용 / 탑승
+          </button>
+          <button id="actReload" class="px-2.5 py-2 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition text-left">
+            <span class="font-bold">[R]</span> 실탄 장전
+          </button>
+          <button id="actCrouch" class="px-2.5 py-2 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition text-left">
+            <span class="font-bold">[C]</span> 앉기 / 엄폐
+          </button>
+          <button id="actLight" class="px-2.5 py-2 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition text-left">
+            <span class="font-bold">[F]</span> 전술 라이트
+          </button>
+        </div>
+      </div>
+
+      <!-- Motion Sickness & R-CAM Visual Settings (MPC_RCamVisual live controls) -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">R-CAM / 멀미 완화 옵션</span>
+          <span id="rendererBadge" class="font-mono text-[11px] text-[var(--muted-foreground)]">WebGL</span>
+        </div>
+        <div class="space-y-1.5 text-xs">
+          <label class="flex items-center justify-between gap-2">
+            <span class="text-[var(--muted-foreground)] shrink-0">어안 왜곡</span>
+            <input id="slFisheye" type="range" min="0" max="0.28" step="0.02" value="0.18" class="w-28 accent-[var(--primary)]" />
+            <span id="valFisheye" class="font-mono mono-num w-9 text-right">0.18</span>
+          </label>
+          <label class="flex items-center justify-between gap-2">
+            <span class="text-[var(--muted-foreground)] shrink-0">카메라 흔들림</span>
+            <input id="slShake" type="range" min="0" max="100" step="5" value="75" class="w-28 accent-[var(--primary)]" />
+            <span id="valShake" class="font-mono mono-num w-9 text-right">75%</span>
+          </label>
+          <label class="flex items-center justify-between gap-2 pt-0.5 cursor-pointer">
+            <span class="text-[var(--muted-foreground)]">고정 중앙 도트 (멀미 방지)</span>
+            <input id="chkCenterDot" type="checkbox" class="accent-[var(--primary)]" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS & CHAPTER 1 DIALOGUE TABLE (Matches Data/DT_Dialogue_Ch1.csv)
+  // =========================================================================
+  const W = 960;
+  const H = 540;
+
+  const DIALOGUE_TABLE = {
+    Ch1_S1_01: { speaker: '곽민성 소대장', channel: 'Direct', text: '...보급관님. 그, 캠은 켜졌습니까?', delay: 0.5, next: 'Ch1_S1_02' },
+    Ch1_S1_02: { speaker: '김선재 보급관', channel: 'Direct', text: '예, 소댐. 아까 켰습니다.', delay: 0.6, next: 'Ch1_S1_03' },
+    Ch1_S1_03: { speaker: '곽민성 소대장', channel: 'Direct', text: '아, 예... 상황실에 한 번 불러보셔야 할 것 같은데. 저번에 대대장님이 확인하라고 하셔서.', delay: 0.8, next: 'Ch1_S1_04' },
+    Ch1_S1_04: { speaker: '김선재 보급관', channel: 'Radio',  text: '지휘통제실, 기동 1중대 보급관입니다. 화면 나옵니까.', delay: 0.6, next: 'Ch1_S1_05' },
+    Ch1_S1_05: { speaker: '지휘통제실',    channel: 'Radio',  text: '어, 보급관 잘 보인다. 끄지 말고 그대로 가.', delay: 1.0, next: 'Ch1_S1_06' },
+    Ch1_S1_06: { speaker: '이도현 병장',   channel: 'Direct', text: '보급관님, 이거 갔다 오면 오전 일과 뺍니까?', delay: 0.5, next: 'Ch1_S1_07' },
+    Ch1_S1_07: { speaker: '김선재 보급관', channel: 'Direct', text: '빼주겠나. 그냥 눈 좀 붙이다가 점심 먹고 나올 생각이나 해라.', delay: 0.9, next: 'Ch1_S1_08' },
+    Ch1_S1_08: { speaker: '최민수 일병',   channel: 'Direct', text: '...소대장님, 여기 길이 원래 이렇게 어둡습니까?', delay: 0.5, next: 'Ch1_S1_09' },
+    Ch1_S1_09: { speaker: '김선재 보급관', channel: 'Direct', text: '원래 이 동네 가로등 절반은 고장 났다. 민수야, 천천히 가라.', delay: 0.4, next: null },
+
+    Ch1_S2_01: { speaker: '김선재 보급관', channel: 'Direct', text: '소댐, 분위기 이상합니다. 일단 차 뒤로 빠지시죠.', delay: 0.4, next: 'Ch1_S2_02' },
+    Ch1_S2_02: { speaker: '곽민성 소대장', channel: 'Direct', text: '아니, 그래도 확인은 해야 보고를 하죠. 내가 먼저 말 걸어볼 테니까 뒤에서 대기하세요.', delay: 0.7, next: 'Ch1_S2_03' },
+    Ch1_S2_03: { speaker: '곽민성 소대장', channel: 'Direct', text: '거기 누구십니까. 74사단 기동대대입니다. ...민간인이시면 손 들고 나오십시오.', delay: 0.3, next: 'Ch1_S2_04' },
+    Ch1_S2_04: { speaker: '김선재 보급관', channel: 'Direct', text: '아, 소댐! 거기 정면에 서 있지 말고—', delay: 0.05, next: null },
+
+    Ch1_S3_01: { speaker: '최민수 일병',   channel: 'Direct', text: '보급관님! 차에 맞았습니다! 유리 금 갔습니다!!', delay: 0.3, next: 'Ch1_S3_02' },
+    Ch1_S3_02: { speaker: '김선재 보급관', channel: 'Direct', text: '방탄이니까 안 뚫려! 대가리 숙이고 시동 절대 끄지 마라! 도현아, 실탄 끼워!', delay: 0.9, next: 'Ch1_S3_03' },
+    Ch1_S3_03: { speaker: '지휘통제실',    channel: 'Radio',  text: '기동 1소대! 지금 무슨 상황이야! 방금 쓰러진 거 소대장 맞아?!', delay: 0.4, next: 'Ch1_S3_04' },
+    Ch1_S3_04: { speaker: '김선재 보급관', channel: 'Radio',  text: '소댐 총 맞았습니다! 창고 안에서 소음기 달고 쏩니다! 실탄이라고요!!', delay: 0.5, next: 'Ch1_S3_05' },
+    Ch1_S3_05: { speaker: '지휘통제실',    channel: 'Radio',  text: '야, 진정하고 천천히 말해! 지금 회담 앞두고 북한군이 여기 있을 리가 없잖아! 피아 식별 확실히—', delay: 0.4, next: 'Ch1_S3_06' },
+    Ch1_S3_06: { speaker: '김선재 보급관', channel: 'Direct', text: '...씨발, 말 안 통하네. 도현아, 안 되겠다. 소댐 못 데려간다. 타! 빨리 차 타!!', delay: 0.3, next: null },
+
+    Ch1_ESC_01: { speaker: '지휘통제실',   channel: 'Radio',  text: '기동 1소대, 부대 복귀 금지다. 구도심 외곽에서 대기하고 지금 즉시 R-CAM 전원 차단해.', delay: 0.5, next: 'Ch1_ESC_02' },
+    Ch1_ESC_02: { speaker: '김선재 보급관', channel: 'Direct', text: '...형 말이 맞았네. 민수야, 구도심으로 빼라. 캠은 절대 안 끈다.', delay: 0.5, next: null }
+  };
+
+  // =========================================================================
+  // 2. PROCEDURAL WEB AUDIO ENGINE (Rain, Diesel Engine, Wipers, Guns, PTT)
+  // =========================================================================
+  class TacticalAudio {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.master = null;
+      this.rainGain = null;
+      this.engineOsc = null;
+      this.engineGain = null;
+      this.noiseBuffer = null;
+    }
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.72;
+      this.master.connect(this.ctx.destination);
+
+      // Shared 2-second white noise buffer
+      const sr = this.ctx.sampleRate;
+      this.noiseBuffer = this.ctx.createBuffer(1, sr * 2, sr);
+      const data = this.noiseBuffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < data.length; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.06 * white) / 1.06;
+        lastOut = data[i];
+      }
+
+      // Continuous coastal rain & wind bed
+      const rainSrc = this.ctx.createBufferSource();
+      rainSrc.buffer = this.noiseBuffer;
+      rainSrc.loop = true;
+      const rainFilter = this.ctx.createBiquadFilter();
+      rainFilter.type = 'bandpass';
+      rainFilter.frequency.value = 1150;
+      rainFilter.Q.value = 0.45;
+      this.rainGain = this.ctx.createGain();
+      this.rainGain.gain.value = 0.20;
+      rainSrc.connect(rainFilter);
+      rainFilter.connect(this.rainGain);
+      this.rainGain.connect(this.master);
+      rainSrc.start();
+
+      // Hyunma diesel engine rumble
+      this.engineOsc = this.ctx.createOscillator();
+      this.engineOsc.type = 'sawtooth';
+      this.engineOsc.frequency.value = 46;
+      const engFilter = this.ctx.createBiquadFilter();
+      engFilter.type = 'lowpass';
+      engFilter.frequency.value = 135;
+      this.engineGain = this.ctx.createGain();
+      this.engineGain.gain.value = 0.0;
+      this.engineOsc.connect(engFilter);
+      engFilter.connect(this.engineGain);
+      this.engineGain.connect(this.master);
+      this.engineOsc.start();
+    }
+
+    setMuted(m) {
+      this.muted = m;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.03);
+      }
+    }
+
+    setEngine(level, freq = 46) {
+      if (!this.ctx || !this.engineGain) return;
+      const t = this.ctx.currentTime;
+      this.engineGain.gain.setTargetAtTime(level, t, 0.15);
+      this.engineOsc.frequency.setTargetAtTime(freq, t, 0.18);
+    }
+
+    setRainIndoor(isIndoor) {
+      if (!this.ctx || !this.rainGain) return;
+      this.rainGain.gain.setTargetAtTime(isIndoor ? 0.14 : 0.28, this.ctx.currentTime, 0.2);
+    }
+
+    playWiper() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(115, t);
+      osc.frequency.exponentialRampToValueAtTime(52, t + 0.09);
+      g.gain.setValueAtTime(0.06, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.12);
+    }
+
+    playRadioPTT(isStart = true) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      // Short static crackle
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = isStart ? 1850 : 1400;
+      bp.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.28, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      src.connect(bp); bp.connect(g); g.connect(this.master);
+      src.start(t, Math.random() * 1.2, 0.12);
+
+      // Military squelch click
+      const osc = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = isStart ? 1050 : 780;
+      og.gain.setValueAtTime(0.07, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+      osc.connect(og); og.connect(this.master);
+      osc.start(t); osc.stop(t + 0.05);
+    }
+
+    playSuppressedShot() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      // Dry pneumatic snap ("퓩")
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(1600, t);
+      hp.frequency.exponentialRampToValueAtTime(420, t + 0.06);
+      hp.Q.value = 1.0;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.65, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+      src.connect(hp); hp.connect(g); g.connect(this.master);
+      src.start(t, Math.random(), 0.08);
+
+      const thump = this.ctx.createOscillator();
+      const tg = this.ctx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(220, t);
+      thump.frequency.exponentialRampToValueAtTime(65, t + 0.05);
+      tg.gain.setValueAtTime(0.28, t);
+      tg.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      thump.connect(tg); tg.connect(this.master);
+      thump.start(t); thump.stop(t + 0.06);
+    }
+
+    playK2C1Shot(isAlly = false) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const vol = isAlly ? 0.5 : 0.95;
+
+      // Supersonic crack + coastal echo
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(isAlly ? 2400 : 4800, t);
+      lp.frequency.exponentialRampToValueAtTime(320, t + 0.32);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.08 * vol, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+      src.connect(lp); lp.connect(g); g.connect(this.master);
+      src.start(t, Math.random(), 0.38);
+
+      // Punchy 5.56 low crack
+      const osc = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(165, t);
+      osc.frequency.exponentialRampToValueAtTime(36, t + 0.09);
+      og.gain.setValueAtTime(0.55 * vol, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      osc.connect(og); og.connect(this.master);
+      osc.start(t); osc.stop(t + 0.11);
+    }
+
+    playDryClick() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1400, t);
+      osc.frequency.exponentialRampToValueAtTime(400, t + 0.025);
+      g.gain.setValueAtTime(0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.035);
+    }
+
+    playRicochet(isGlass = false) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = isGlass ? 'sawtooth' : 'sine';
+      osc.frequency.setValueAtTime(isGlass ? 3200 : 2500, t);
+      osc.frequency.exponentialRampToValueAtTime(isGlass ? 650 : 900, t + 0.16);
+      g.gain.setValueAtTime(0.32, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.19);
+
+      // Crunch noise burst
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = isGlass ? 2600 : 1200;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(isGlass ? 0.55 : 0.35, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      src.connect(hp); hp.connect(ng); ng.connect(this.master);
+      src.start(t, Math.random(), 0.14);
+    }
+
+    playReload() {
+      if (!this.ctx || this.muted) return;
+      const clicks = [0, 0.28, 0.52, 0.82, 0.96];
+      const freqs  = [950, 620, 1250, 740, 1520];
+      clicks.forEach((offset, idx) => {
+        const t = this.ctx.currentTime + offset;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freqs[idx], t);
+        osc.frequency.exponentialRampToValueAtTime(240, t + 0.045);
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t); osc.stop(t + 0.06);
+      });
+    }
+
+    playDoorSlam() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(110, t);
+      osc.frequency.exponentialRampToValueAtTime(28, t + 0.18);
+      g.gain.setValueAtTime(0.65, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.24);
+    }
+
+    playFootstep() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 650 + Math.random() * 260;
+      bp.Q.value = 1.2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.16, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      src.connect(bp); bp.connect(g); g.connect(this.master);
+      src.start(t, Math.random(), 0.08);
+    }
+
+    playFlashToggle() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(2200, t);
+      g.gain.setValueAtTime(0.09, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.03);
+    }
+
+    playMetalClink() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      [1820, 2670].forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        g.gain.setValueAtTime(0.08, t + i * 0.14);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.14 + 0.22);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t + i * 0.14); osc.stop(t + i * 0.14 + 0.25);
+      });
+    }
+  }
+
+  // =========================================================================
+  // 3. REAL-TIME WEBGL BODYCAM POST-PROCESS SHADER (M_PP_RCam Implementation)
+  // =========================================================================
+  class BodycamWebGLPost {
+    constructor(displayCanvas, sourceCanvas) {
+      this.canvas = displayCanvas;
+      this.source = sourceCanvas;
+      this.gl = displayCanvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: false });
+      this.enabled = false;
+      if (!this.gl) return;
+
+      const gl = this.gl;
+      const vsSrc = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = aPos * 0.5 + 0.5;
+          vUv.y = 1.0 - vUv.y;
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+      const fsSrc = `
+        precision mediump float;
+        uniform sampler2D uTex;
+        uniform float uTime;
+        uniform float uFisheye;
+        uniform float uChromatic;
+        uniform float uIsoNoise;
+        uniform float uVignette;
+        uniform float uExposure;
+        uniform float uGlitch;
+        varying vec2 vUv;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        void main() {
+          vec2 centered = vUv - 0.5;
+          float r2 = dot(centered, centered);
+
+          // Barrel Distortion (Fisheye Lens)
+          vec2 uv = centered * (1.0 + uFisheye * r2 * 2.2) + 0.5;
+
+          // Signal Glitch / Damage Horizontal Tear
+          if (uGlitch > 0.01) {
+            float band = floor(uv.y * 22.0);
+            float n = hash(vec2(band, floor(uTime * 18.0)));
+            if (n > 1.0 - uGlitch * 0.55) {
+              uv.x += (n - 0.5) * 0.06 * uGlitch;
+            }
+          }
+
+          // Out-of-bounds lens bezel mask
+          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+            gl_FragColor = vec4(0.01, 0.012, 0.015, 1.0);
+            return;
+          }
+
+          // Radial RGB Chromatic Aberration
+          vec2 caOffset = centered * uChromatic * (0.4 + r2 * 2.5);
+          float r = texture2D(uTex, clamp(uv + caOffset, 0.0, 1.0)).r;
+          float g = texture2D(uTex, uv).g;
+          float b = texture2D(uTex, clamp(uv - caOffset, 0.0, 1.0)).b;
+          vec3 col = vec3(r, g, b);
+
+          // Auto-Exposure Adaptation & Cool Tactical Sensor Grade
+          col *= uExposure;
+          col = pow(max(col, 0.0), vec3(0.97, 0.96, 0.94));
+          col *= vec3(0.95, 0.99, 1.02);
+
+          // Luminance-Weighted Night ISO Grain
+          float luma = dot(col, vec3(0.299, 0.587, 0.114));
+          float grainAmt = mix(uIsoNoise, uIsoNoise * 0.25, clamp(luma * 2.6, 0.0, 1.0));
+          float grain = (hash(uv * 540.0 + fract(uTime * 37.0)) - 0.5) * grainAmt;
+          col += vec3(grain);
+
+          // Helmet Side-Mount Vignette
+          float vig = smoothstep(0.92, 0.22, sqrt(r2) * (1.0 + uVignette));
+          col *= mix(0.28, 1.0, vig);
+
+          // Slight Glitch Desaturation
+          if (uGlitch > 0.02) {
+            col = mix(col, vec3(luma), uGlitch * 0.45);
+          }
+
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+      `;
+
+      const compile = (type, src) => {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          console.warn(gl.getShaderInfoLog(sh));
+          return null;
+        }
+        return sh;
+      };
+      const vs = compile(gl.VERTEX_SHADER, vsSrc);
+      const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+      if (!vs || !fs) return;
+
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+      gl.useProgram(prog);
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, 'aPos');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+      this.tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+      this.u = {
+        time: gl.getUniformLocation(prog, 'uTime'),
+        fisheye: gl.getUniformLocation(prog, 'uFisheye'),
+        chromatic: gl.getUniformLocation(prog, 'uChromatic'),
+        isoNoise: gl.getUniformLocation(prog, 'uIsoNoise'),
+        vignette: gl.getUniformLocation(prog, 'uVignette'),
+        exposure: gl.getUniformLocation(prog, 'uExposure'),
+        glitch: gl.getUniformLocation(prog, 'uGlitch')
+      };
+      this.enabled = true;
+    }
+
+    render(params) {
+      if (!this.enabled) {
+        const ctx2d = this.canvas.getContext('2d');
+        if (ctx2d) ctx2d.drawImage(this.source, 0, 0, W, H);
+        return;
+      }
+      const gl = this.gl;
+      gl.viewport(0, 0, W, H);
+      gl.bindTexture(gl.TEXTURE_2D, this.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.source);
+      gl.uniform1f(this.u.time, params.time);
+      gl.uniform1f(this.u.fisheye, params.fisheye);
+      gl.uniform1f(this.u.chromatic, params.chromatic);
+      gl.uniform1f(this.u.isoNoise, params.isoNoise);
+      gl.uniform1f(this.u.vignette, params.vignette);
+      gl.uniform1f(this.u.exposure, params.exposure);
+      gl.uniform1f(this.u.glitch, params.glitch);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+  }
+
+  // =========================================================================
+  // 4. DOM ELEMENTS & GAME STATE
+  // =========================================================================
+  const glCanvas = document.getElementById('glCanvas');
+  const sceneCanvas = document.createElement('canvas');
+  sceneCanvas.width = W;
+  sceneCanvas.height = H;
+  const ctx = sceneCanvas.getContext('2d');
+
+  const post = new BodycamWebGLPost(glCanvas, sceneCanvas);
+  const audio = new TacticalAudio();
+
+  const el = {
+    startOverlay: document.getElementById('startOverlay'),
+    endOverlay: document.getElementById('endOverlay'),
+    endBadge: document.getElementById('endBadge'),
+    endTitle: document.getElementById('endTitle'),
+    endDesc: document.getElementById('endDesc'),
+    endStats: document.getElementById('endStats'),
+    rcamHud: document.getElementById('rcamHud'),
+    hudHeaderText: document.getElementById('hudHeaderText'),
+    hudFlashTag: document.getElementById('hudFlashTag'),
+    recDot: document.getElementById('recDot'),
+    damageOverlay: document.getElementById('damageOverlay'),
+    centerDot: document.getElementById('centerDot'),
+    contextPrompt: document.getElementById('contextPrompt'),
+    subtitleBox: document.getElementById('subtitleBox'),
+    subtitleText: document.getElementById('subtitleText'),
+    stagePill: document.getElementById('stagePill'),
+    objectiveText: document.getElementById('objectiveText'),
+    weaponPill: document.getElementById('weaponPill'),
+    stancePill: document.getElementById('stancePill'),
+    hpPill: document.getElementById('hpPill'),
+    rendererBadge: document.getElementById('rendererBadge'),
+    slFisheye: document.getElementById('slFisheye'),
+    valFisheye: document.getElementById('valFisheye'),
+    slShake: document.getElementById('slShake'),
+    valShake: document.getElementById('valShake'),
+    chkCenterDot: document.getElementById('chkCenterDot'),
+    btnMute: document.getElementById('btnMute')
+  };
+  el.rendererBadge.textContent = post.enabled ? 'WebGL Shader' : '2D Fallback';
+
+  // Rain streaks & lens droplets
+  const rainParticles = Array.from({ length: 130 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    len: 12 + Math.random() * 22,
+    speed: 520 + Math.random() * 420
+  }));
+
+  const state = {
+    running: false,
+    stage: 'BOOT', // BOOT, S1_DRIVE, S1_ARRIVED, S2_SEARCH, S2_KWAK_WALK, S3_AMBUSH, S3_ESCAPE, CLEAR, KIA
+    time: 0,
+    missionSeconds: 1 * 3600 + 32 * 60 + 14, // 01:32:14
+    battery: 98.0,
+    rcamStatus: '● LIVE (지휘통제실 연결됨)',
+
+    // Settings
+    fisheye: 0.18,
+    shakeScale: 0.75,
+
+    // Camera & Player
+    player: {
+      x: 0.2, y: 1.62, z: 3.0,
+      yaw: 0, pitch: -0.02, roll: 0,
+      crouch: false,
+      hp: 100,
+      walkPhase: 0,
+      lastStepSin: 0,
+      inCover: false
+    },
+
+    // Free-Aim Mouse & Input
+    keys: {},
+    mouseX: W * 0.5,
+    mouseY: H * 0.5,
+    aimX: 0, // normalized -1..1
+    aimY: 0,
+    mouseDown: false,
+    ads: false,
+
+    // K2C1 Weapon
+    weapon: {
+      liveLoaded: false,
+      ammo: 0,
+      magSize: 30,
+      reloading: false,
+      reloadTimer: 0,
+      fireCooldown: 0,
+      recoilPitch: 0,
+      recoilYaw: 0,
+      recoilKickZ: 0,
+      muzzleFlash: 0,
+      flashlight: false
+    },
+
+    // Camera FX & Post-Process dynamics
+    exposure: 1.0,
+    glitch: 0.0,
+    shakeImpulse: 0.0,
+    damageFlash: 0.0,
+
+    // Scene 1 Vehicle (Hyunma K151)
+    driveProgress: 0, // 0..1
+    wiperPhase: 0,
+    lastWiperSign: 1,
+    escapeDist: 0,
+    windshieldCracks: [],
+
+    // NPCs
+    kwak: { x: 1.5, y: 0, z: 12.2, alive: true, fallAnim: 0, lightOn: true },
+    dohyun: { x: -4.2, y: 0, z: 5.5, cover: false, fireTimer: 1.8, muzzle: 0 },
+    assassins: [],
+
+    // Visual Particles (Sparks, Tracers, Brass)
+    tracers: [],
+    sparks: [],
+    shells: [],
+
+    // Dialogue Subsystem State
+    dlg: {
+      rowId: null,
+      timer: 0,
+      inDelay: false,
+      onComplete: null
+    },
+
+    // Progression Flags & Stats
+    s2Started: false,
+    s3EscapeReady: false,
+    s3Time: 0,
+    stats: { shots: 0, suppressedHits: 0, hitsTaken: 0, startTime: 0 }
+  };
+
+  // =========================================================================
+  // 5. DIALOGUE SUBSYSTEM (Mirrors UDialogueRadioSubsystem)
+  // =========================================================================
+  function startDialogue(rowId, onComplete = null) {
+    const row = DIALOGUE_TABLE[rowId];
+    if (!row) return;
+    state.dlg.rowId = rowId;
+    state.dlg.inDelay = false;
+    state.dlg.onComplete = onComplete;
+    playDialogueRow(rowId);
+  }
+
+  function stopDialogue() {
+    state.dlg.rowId = null;
+    state.dlg.timer = 0;
+    state.dlg.inDelay = false;
+    state.dlg.onComplete = null;
+    el.subtitleBox.classList.add('hidden');
+  }
+
+  function playDialogueRow(rowId) {
+    const row = DIALOGUE_TABLE[rowId];
+    if (!row) {
+      const cb = state.dlg.onComplete;
+      stopDialogue();
+      if (cb) cb(rowId);
+      return;
+    }
+    state.dlg.rowId = rowId;
+    state.dlg.inDelay = false;
+
+    const isRadio = row.channel === 'Radio';
+    if (isRadio) audio.playRadioPTT(true);
+
+    const prefix = isRadio ? `[${row.speaker} (무전)] ` : `${row.speaker}: `;
+    el.subtitleText.textContent = prefix + row.text;
+    el.subtitleText.style.color = isRadio ? '#fde68a' : '#f3f4f6';
+    el.subtitleBox.classList.remove('hidden');
+
+    // Duration proportional to Korean character count (fast & punchy)
+    const duration = Math.max(1.9, Math.min(4.6, row.text.length / 11.5));
+    state.dlg.timer = duration;
+  }
+
+  function updateDialogue(dt) {
+    if (!state.dlg.rowId) return;
+    state.dlg.timer -= dt;
+    if (state.dlg.timer > 0) return;
+
+    const row = DIALOGUE_TABLE[state.dlg.rowId];
+    if (!row) { stopDialogue(); return; }
+
+    if (!state.dlg.inDelay) {
+      if (row.channel === 'Radio') audio.playRadioPTT(false);
+      // Story trigger hook on specific lines
+      onDialogueLineFinished(state.dlg.rowId);
+
+      if (!row.next) {
+        const lastId = state.dlg.rowId;
+        const cb = state.dlg.onComplete;
+        stopDialogue();
+        if (cb) cb(lastId);
+        return;
+      }
+      state.dlg.inDelay = true;
+      state.dlg.timer = row.delay;
+      el.subtitleBox.classList.add('hidden');
+    } else {
+      playDialogueRow(row.next);
+    }
+  }
+
+  function onDialogueLineFinished(rowId) {
+    if (rowId === 'Ch1_S2_04' && state.stage === 'S2_KWAK_WALK') {
+      triggerScene3Ambush();
+    }
+    if (rowId === 'Ch1_S3_06' && state.stage === 'S3_AMBUSH') {
+      state.s3EscapeReady = true;
+      updateObjectiveUI();
+    }
+  }
+
+  // =========================================================================
+  // 6. STAGE ORCHESTRATION (Mirrors ACh1SequenceDirector)
+  // =========================================================================
+  function resetCommon() {
+    stopDialogue();
+    state.running = true;
+    state.tracers = [];
+    state.sparks = [];
+    state.shells = [];
+    state.windshieldCracks = [];
+    state.exposure = 1.0;
+    state.glitch = 0.0;
+    state.shakeImpulse = 0.0;
+    state.damageFlash = 0.0;
+    state.player.hp = 100;
+    state.player.crouch = false;
+    state.player.inCover = false;
+    state.weapon.liveLoaded = false;
+    state.weapon.ammo = 0;
+    state.weapon.reloading = false;
+    state.weapon.reloadTimer = 0;
+    state.weapon.flashlight = false;
+    state.weapon.muzzleFlash = 0;
+    state.s2Started = false;
+    state.s3EscapeReady = false;
+    state.s3Time = 0;
+    state.escapeDist = 0;
+    state.stats = { shots: 0, suppressedHits: 0, hitsTaken: 0, startTime: performance.now() };
+    el.startOverlay.classList.add('hidden');
+    el.endOverlay.classList.add('hidden');
+    el.rcamHud.classList.remove('hidden');
+    el.damageOverlay.style.opacity = '0';
+  }
+
+  function startScene1() {
+    audio.init();
+    resetCommon();
+    state.stage = 'S1_DRIVE';
+    state.missionSeconds = 1 * 3600 + 32 * 60 + 14;
+    state.battery = 98.0;
+    state.rcamStatus = '● LIVE (지휘통제실 연결됨)';
+    state.driveProgress = 0;
+    state.player.yaw = 0;
+    state.player.pitch = -0.02;
+    audio.setRainIndoor(true);
+    audio.setEngine(0.24, 52);
+
+    startDialogue('Ch1_S1_01', () => {
+      if (state.stage === 'S1_DRIVE') {
+        state.driveProgress = Math.max(state.driveProgress, 0.94);
+      }
+    });
+    updateObjectiveUI();
+  }
+
+  function startScene2() {
+    audio.init();
+    resetCommon();
+    state.stage = 'S2_SEARCH';
+    state.missionSeconds = 1 * 3600 + 33 * 60 + 2;
+    state.battery = 97.6;
+    state.rcamStatus = '● LIVE (지휘통제실 연결됨)';
+    state.player.x = -0.3;
+    state.player.y = 1.62;
+    state.player.z = 4.2;
+    state.player.yaw = 0.04;
+    state.player.pitch = -0.04;
+    state.weapon.flashlight = true;
+    state.kwak = { x: 1.4, y: 0, z: 12.6, alive: true, fallAnim: 0, lightOn: true };
+    state.dohyun = { x: -4.2, y: 0, z: 6.0, cover: false, fireTimer: 1.8, muzzle: 0 };
+    audio.setRainIndoor(false);
+    audio.setEngine(0.11, 42); // Hyunma idling outside
+    audio.playDoorSlam();
+    updateObjectiveUI();
+  }
+
+  function beginScene2Inspection() {
+    if (state.s2Started || state.stage !== 'S2_SEARCH') return;
+    state.s2Started = true;
+    state.stage = 'S2_KWAK_WALK';
+    audio.playMetalClink();
+    startDialogue('Ch1_S2_01');
+    updateObjectiveUI();
+  }
+
+  function startScene3Direct() {
+    startScene2();
+    state.player.x = -0.6;
+    state.player.z = 8.4;
+    state.kwak.x = 0.4;
+    state.kwak.z = 16.5;
+    state.s2Started = true;
+    state.stage = 'S2_KWAK_WALK';
+    triggerScene3Ambush();
+  }
+
+  function triggerScene3Ambush() {
+    state.stage = 'S3_AMBUSH';
+    state.s3Time = 0;
+    state.s3EscapeReady = false;
+    state.missionSeconds = Math.max(state.missionSeconds, 1 * 3600 + 33 * 60 + 28);
+
+    // Suppressed 2-round burst kills Kwak
+    audio.playSuppressedShot();
+    setTimeout(() => audio.playSuppressedShot(), 170);
+    state.kwak.alive = false;
+    state.kwak.fallAnim = 0.01;
+    state.shakeImpulse = 0.45;
+    state.glitch = 0.35;
+
+    // Immediate ricochets & windshield spiderweb cracks on Hyunma
+    setTimeout(() => {
+      if (state.stage !== 'S3_AMBUSH') return;
+      audio.playRicochet(true);
+      addWindshieldCrack(0.38, 0.48);
+      spawnSparks(-2.8, 1.35, 3.8, 12);
+    }, 340);
+    setTimeout(() => {
+      if (state.stage !== 'S3_AMBUSH') return;
+      audio.playRicochet(false);
+      addWindshieldCrack(0.62, 0.42);
+      spawnSparks(-2.2, 1.05, 4.4, 14);
+    }, 520);
+
+    // Spawn 3 North Korean Reconnaissance General Bureau assassins
+    state.assassins = [
+      { id: 0, name: '창고 입구', x: -0.35, y: 0, z: 20.6, hp: 3, suppressed: 0, fireTimer: 1.4, muzzle: 0, active: true },
+      { id: 1, name: '측면 창문', x: 4.5,   y: 0.25, z: 20.7, hp: 3, suppressed: 0, fireTimer: 2.3, muzzle: 0, active: true },
+      { id: 2, name: '어구 상자 우회', x: -3.95, y: 0, z: 17.6, hp: 2, suppressed: 0, fireTimer: 4.5, muzzle: 0, active: false }
+    ];
+
+    state.dohyun.cover = true;
+    startDialogue('Ch1_S3_01');
+    updateObjectiveUI();
+  }
+
+  function triggerReverseEscape() {
+    if (state.stage !== 'S3_AMBUSH') return;
+    state.stage = 'S3_ESCAPE';
+    state.escapeDist = 0;
+    state.player.yaw = 0;
+    state.player.pitch = -0.02;
+    state.player.crouch = false;
+    state.ads = false;
+    if (state.windshieldCracks.length < 2) {
+      addWindshieldCrack(0.36, 0.46);
+      addWindshieldCrack(0.64, 0.41);
+    }
+    audio.playDoorSlam();
+    audio.setRainIndoor(true);
+    audio.setEngine(0.34, 78); // Engine roars in reverse!
+    state.shakeImpulse = 0.5;
+    startDialogue('Ch1_ESC_01');
+    updateObjectiveUI();
+  }
+
+  function finishChapter1() {
+    state.stage = 'CLEAR';
+    state.running = false;
+    audio.setEngine(0.0, 40);
+    el.endOverlay.classList.remove('hidden');
+    el.endBadge.textContent = 'CHAPTER 1 COMPLETE // 01:36:42';
+    el.endBadge.style.color = '#4ade80';
+    el.endBadge.style.borderColor = 'rgba(74,222,128,0.4)';
+    el.endTitle.textContent = '현장 이탈 완료 — 〈오인 신고〉 클리어';
+    el.endDesc.innerHTML =
+      '현마를 몰고 해안 창고 매복에서 생존했습니다. 지휘통제실은 부대 복귀를 막고 구도심 대기와 R-CAM 차단을 지시했습니다.<br/>' +
+      '<span style="color:#fde68a;">NEXT: Ch.2 [02:25] 안가 습격 — 구도심 복도식 아파트 304호 [LOCAL REC 전환 예정]</span>';
+    renderEndStats();
+  }
+
+  function triggerKIA() {
+    state.stage = 'KIA';
+    state.running = false;
+    state.glitch = 1.0;
+    audio.setEngine(0.0, 40);
+    stopDialogue();
+    el.endOverlay.classList.remove('hidden');
+    el.endBadge.textContent = 'R-CAM SIGNAL LOST // 중상';
+    el.endBadge.style.color = '#f87171';
+    el.endBadge.style.borderColor = 'rgba(248,113,113,0.45)';
+    el.endTitle.textContent = '교전 중 치명상 — 작전 실패';
+    el.endDesc.textContent = '방탄 소전차(현마) 뒷바퀴 뒤로 이동해 [C] 앉기로 엄폐하고, [R] 실탄 장전 후 창고 내부 총구 화염을 제압하십시오.';
+    renderEndStats();
+  }
+
+  function renderEndStats() {
+    const elapsed = Math.max(1, Math.round((performance.now() - state.stats.startTime) / 1000));
+    const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+    const ss = String(elapsed % 60).padStart(2, '0');
+    el.endStats.innerHTML = `
+      <div class="bg-white/5 border border-white/10 rounded p-2"><div style="color:#94a3b8;">경과 시간</div><div class="text-sm font-bold" style="color:#f8fafc;">${mm}:${ss}</div></div>
+      <div class="bg-white/5 border border-white/10 rounded p-2"><div style="color:#94a3b8;">발사 탄수</div><div class="text-sm font-bold" style="color:#f8fafc;">${state.stats.shots}발</div></div>
+      <div class="bg-white/5 border border-white/10 rounded p-2"><div style="color:#94a3b8;">적 제압/명중</div><div class="text-sm font-bold" style="color:#f8fafc;">${state.stats.suppressedHits}회</div></div>
+      <div class="bg-white/5 border border-white/10 rounded p-2"><div style="color:#94a3b8;">R-CAM 상태</div><div class="text-sm font-bold" style="color:#4ade80;">LIVE 유지</div></div>
+    `;
+  }
+
+  function addWindshieldCrack(nx, ny) {
+    const rays = [];
+    const count = 9 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      rays.push({ ang, len: 55 + Math.random() * 95 });
+    }
+    state.windshieldCracks.push({ nx, ny, rays });
+  }
+
+  function spawnSparks(wx, wy, wz, count = 10) {
+    for (let i = 0; i < count; i++) {
+      state.sparks.push({
+        x: wx, y: wy, z: wz,
+        vx: (Math.random() - 0.5) * 4.5,
+        vy: 0.8 + Math.random() * 3.5,
+        vz: (Math.random() - 0.5) * 4.5,
+        life: 0.22 + Math.random() * 0.25
+      });
+    }
+  }
+
+  // =========================================================================
+  // 7. PLAYER ACTIONS (Reload, Fire, Interact, Crouch, Flashlight)
+  // =========================================================================
+  function triggerReload() {
+    if (!state.running) return;
+    if (state.stage !== 'S2_SEARCH' && state.stage !== 'S2_KWAK_WALK' && state.stage !== 'S3_AMBUSH') return;
+    if (state.weapon.reloading) return;
+    if (state.weapon.liveLoaded && state.weapon.ammo === state.weapon.magSize) return;
+
+    state.weapon.reloading = true;
+    state.weapon.reloadTimer = 1.15;
+    audio.playReload();
+    updateObjectiveUI();
+  }
+
+  function toggleFlashlight() {
+    if (!state.running) return;
+    state.weapon.flashlight = !state.weapon.flashlight;
+    audio.playFlashToggle();
+    // Auto-exposure adaptation spike when toggling flashlight in pitch darkness
+    state.exposure = state.weapon.flashlight ? 1.28 : 0.82;
+    el.hudFlashTag.textContent = state.weapon.flashlight ? 'LIGHT ON' : 'LIGHT OFF';
+  }
+
+  function toggleCrouch() {
+    if (!state.running) return;
+    if (state.stage === 'S1_DRIVE' || state.stage === 'S1_ARRIVED' || state.stage === 'S3_ESCAPE') return;
+    state.player.crouch = !state.player.crouch;
+    updateObjectiveUI();
+  }
+
+  function triggerInteract() {
+    if (!state.running) return;
+    if (state.stage === 'S1_ARRIVED') {
+      startScene2();
+      return;
+    }
+    if (state.stage === 'S2_SEARCH') {
+      // Allow inspecting helmet if reasonably close
+      const dist = Math.hypot(state.player.x - 0.5, state.player.z - 11.2);
+      if (dist < 6.5) {
+        beginScene2Inspection();
+      } else {
+        // Walk hint
+        state.player.z = Math.min(state.player.z + 2.5, 9.2);
+      }
+      return;
+    }
+    if (state.stage === 'S3_AMBUSH') {
+      const distCar = Math.hypot(state.player.x - (-2.6), state.player.z - 2.6);
+      if (state.s3EscapeReady && distCar < 5.4) {
+        triggerReverseEscape();
+      } else if (state.s3EscapeReady) {
+        // Nudge toward car if clicked button from afar
+        state.player.x += (-2.0 - state.player.x) * 0.45;
+        state.player.z += (3.0 - state.player.z) * 0.45;
+      }
+    }
+  }
+
+  function tryFireWeapon() {
+    if (!state.running) return;
+    if (state.stage !== 'S2_SEARCH' && state.stage !== 'S2_KWAK_WALK' && state.stage !== 'S3_AMBUSH') return;
+    if (state.weapon.reloading || state.weapon.fireCooldown > 0) return;
+
+    if (!state.weapon.liveLoaded || state.weapon.ammo <= 0) {
+      audio.playDryClick();
+      state.weapon.fireCooldown = 0.25;
+      return;
+    }
+
+    state.weapon.ammo--;
+    state.weapon.fireCooldown = 0.115; // ~520 RPM tactical semi/burst feel
+    state.weapon.muzzleFlash = 0.085;
+    state.weapon.recoilKickZ = 1.0;
+    state.weapon.recoilPitch += (state.ads ? 0.022 : 0.036);
+    state.weapon.recoilYaw += (Math.random() - 0.5) * (state.ads ? 0.015 : 0.032);
+    state.exposure = Math.min(1.55, state.exposure + 0.34); // Muzzle flash auto-exposure bloom
+    state.shakeImpulse = Math.max(state.shakeImpulse, 0.22);
+    state.stats.shots++;
+    audio.playK2C1Shot(false);
+
+    // Eject brass shell
+    state.shells.push({
+      x: W * (state.ads ? 0.58 : 0.68),
+      y: H * (state.ads ? 0.65 : 0.72),
+      vx: 160 + Math.random() * 90,
+      vy: -170 - Math.random() * 80,
+      rot: Math.random() * 6,
+      life: 0.65
+    });
+
+    // Compute world ray from free-aim point on screen
+    const targetScreenX = W * 0.5 + state.aimX * (state.ads ? 60 : 190);
+    const targetScreenY = H * 0.5 + state.aimY * (state.ads ? 45 : 130);
+
+    // Check hit against active assassins
+    if (state.stage === 'S3_AMBUSH') {
+      let hitSomething = false;
+      for (const a of state.assassins) {
+        if (!a.active || a.hp <= 0) continue;
+        const p = projectPoint(a.x, a.y + 1.15, a.z);
+        if (!p.visible) continue;
+        const hitRadius = Math.max(24, p.scale * 0.48) * (state.ads ? 1.15 : 1.0);
+        const d = Math.hypot(p.sx - targetScreenX, p.sy - targetScreenY);
+        if (d < hitRadius) {
+          a.hp--;
+          a.suppressed = 2.4;
+          hitSomething = true;
+          state.stats.suppressedHits++;
+          spawnSparks(a.x, a.y + 1.1, a.z - 0.3, 12);
+          audio.playRicochet(false);
+          break;
+        }
+      }
+      if (!hitSomething) {
+        // Sparks on warehouse wall
+        spawnSparks(
+          state.player.x + Math.sin(state.player.yaw + state.aimX * 0.32) * 18,
+          1.4 + (-state.player.pitch - state.aimY * 0.25) * 14,
+          20.6,
+          6
+        );
+      }
+
+      // If all visible enemies suppressed/downed, unlock escape slightly earlier
+      const aliveCount = state.assassins.filter(a => a.active && a.hp > 0).length;
+      if (aliveCount === 0 && state.s3Time > 6.5) {
+        state.s3EscapeReady = true;
+      }
+    }
+
+    updateObjectiveUI();
+  }
+
+  function updateObjectiveUI() {
+    const p = state.player;
+    const w = state.weapon;
+
+    el.hpPill.textContent = `체력 ${Math.max(0, Math.round(p.hp))}%`;
+    el.hpPill.style.color = p.hp < 40 ? '#ef4444' : '';
+
+    if (w.reloading) {
+      el.weaponPill.textContent = 'K2C1: 실탄 장전 중...';
+    } else if (!w.liveLoaded) {
+      el.weaponPill.textContent = 'K2C1: 탄창 미결합 [R]';
+    } else {
+      el.weaponPill.textContent = `K2C1: 실탄 ${w.ammo}/${w.magSize}`;
+    }
+
+    if (state.stage === 'S1_DRIVE' || state.stage === 'S1_ARRIVED' || state.stage === 'S3_ESCAPE') {
+      el.stancePill.textContent = '현마 탑승';
+    } else if (p.crouch) {
+      el.stancePill.textContent = p.inCover ? '엄폐 중 (안전)' : '앉은 자세';
+    } else {
+      el.stancePill.textContent = '기립 자세';
+    }
+
+    el.contextPrompt.classList.add('hidden');
+
+    if (state.stage === 'S1_DRIVE') {
+      el.stagePill.textContent = 'Scene 1: 출동';
+      el.objectiveText.textContent = '소형전술차량 현마로 해안 방파제 어촌 창고로 이동 중입니다. (마우스로 주변 시선 이동)';
+    } else if (state.stage === 'S1_ARRIVED') {
+      el.stagePill.textContent = 'Scene 1: 도착';
+      el.objectiveText.textContent = '어촌 창고 앞에 정차했습니다. [E] 키를 눌러 하차하십시오.';
+      el.contextPrompt.textContent = '[E] 현마 하차 — 어촌 창고 앞 수색';
+      el.contextPrompt.classList.remove('hidden');
+    } else if (state.stage === 'S2_SEARCH') {
+      el.stagePill.textContent = 'Scene 2: 수색';
+      el.objectiveText.textContent = '창고 앞 물웅덩이의 구형 방탄헬멧을 확인하십시오. (W 전진 / F 전술 라이트)';
+      const d = Math.hypot(p.x - 0.5, p.z - 11.2);
+      if (d < 6.5) {
+        el.contextPrompt.textContent = '[E] 웅덩이 속 구형 방탄헬멧 조사';
+        el.contextPrompt.classList.remove('hidden');
+      }
+    } else if (state.stage === 'S2_KWAK_WALK') {
+      el.stagePill.textContent = 'Scene 2: 접촉 임박';
+      el.objectiveText.textContent = '곽민성 소대장이 창고 정면으로 접근 중입니다. 경계를 유지하십시오.';
+    } else if (state.stage === 'S3_AMBUSH') {
+      el.stagePill.textContent = 'Scene 3: 매복 교전';
+      if (!w.liveLoaded) {
+        el.objectiveText.textContent = '매복 피격! 왼쪽 현마 뒷바퀴 뒤로 이동해 [C] 앉기로 엄폐하고 [R] 실탄을 장전하십시오!';
+        el.contextPrompt.textContent = '[C] 현마 뒤 엄폐  •  [R] K2C1 실탄 탄창 결합';
+        el.contextPrompt.classList.remove('hidden');
+      } else if (!state.s3EscapeReady) {
+        el.objectiveText.textContent = '창고 입구·측면 창문의 암살조 총구 화염을 제압하며 상황실 무전을 버티십시오! (좌클릭 사격 / 우클릭 정조준)';
+      } else {
+        el.objectiveText.textContent = '이탈 명령! 왼쪽 현마(K151) 차량으로 뛰어가 [E] 탑승하여 후진 이탈하십시오!';
+        const distCar = Math.hypot(p.x - (-2.6), p.z - 2.6);
+        el.contextPrompt.textContent = distCar < 5.4
+          ? '[E] 현마 탑승 — 후진으로 현장 이탈!'
+          : `← 왼쪽 현마 차량으로 이동 (${Math.max(1, Math.round(distCar - 3))}m)`;
+        el.contextPrompt.classList.remove('hidden');
+      }
+    } else if (state.stage === 'S3_ESCAPE') {
+      el.stagePill.textContent = 'Scene 3: 후진 이탈';
+      el.objectiveText.textContent = '방탄유리 균열 너머로 창고를 벗어나 구도심 방향으로 후진 이탈 중입니다...';
+    }
+  }
+
+  // =========================================================================
+  // 8. 3D PERSPECTIVE CAMERA & CLIPPED QUAD PROJECTION
+  // =========================================================================
+  const FOV_SCALE = 540;
+
+  function worldToCam(wx, wy, wz) {
+    const dx = wx - state.player.x;
+    const dy = wy - state.player.y;
+    const dz = wz - state.player.z;
+
+    const cy = Math.cos(-state.player.yaw);
+    const sy = Math.sin(-state.player.yaw);
+    const x1 = dx * cy - dz * sy;
+    const z1 = dx * sy + dz * cy;
+
+    const cp = Math.cos(-state.player.pitch);
+    const sp = Math.sin(-state.player.pitch);
+    const y2 = dy * cp - z1 * sp;
+    const z2 = dy * sp + z1 * cp;
+
+    const cr = Math.cos(-state.player.roll);
+    const sr = Math.sin(-state.player.roll);
+    const x3 = x1 * cr - y2 * sr;
+    const y3 = x1 * sr + y2 * cr;
+
+    return { x: x3, y: y3, z: z2 };
+  }
+
+  function projectPoint(wx, wy, wz) {
+    const c = worldToCam(wx, wy, wz);
+    if (c.z <= 0.25) return { visible: false, sx: 0, sy: 0, scale: 0, depth: c.z };
+    const fov = state.ads ? FOV_SCALE * 1.24 : FOV_SCALE;
+    const scale = fov / c.z;
+    return {
+      visible: true,
+      sx: W * 0.5 + c.x * scale,
+      sy: H * 0.5 - c.y * scale,
+      scale,
+      depth: c.z
+    };
+  }
+
+  // Near-plane clipped 3D polygon draw so walls never flip or distort
+  function drawPoly3D(worldPts, fillStyle, strokeStyle = null, lineWidth = 1) {
+    const camPts = worldPts.map(p => worldToCam(p[0], p[1], p[2]));
+    const nearZ = 0.35;
+    const clipped = [];
+    for (let i = 0; i < camPts.length; i++) {
+      const a = camPts[i];
+      const b = camPts[(i + 1) % camPts.length];
+      const aIn = a.z >= nearZ;
+      const bIn = b.z >= nearZ;
+      if (aIn) clipped.push(a);
+      if (aIn !== bIn) {
+        const t = (nearZ - a.z) / (b.z - a.z);
+        clipped.push({
+          x: a.x + (b.x - a.x) * t,
+          y: a.y + (b.y - a.y) * t,
+          z: nearZ
+        });
+      }
+    }
+    if (clipped.length < 3) return;
+    const fov = state.ads ? FOV_SCALE * 1.24 : FOV_SCALE;
+    ctx.beginPath();
+    for (let i = 0; i < clipped.length; i++) {
+      const s = fov / clipped[i].z;
+      const sx = W * 0.5 + clipped[i].x * s;
+      const sy = H * 0.5 - clipped[i].y * s;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    if (fillStyle) {
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+    }
+    if (strokeStyle) {
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    }
+  }
+
+  function drawLine3D(p1, p2, strokeStyle, lineWidth = 1.5) {
+    const a = worldToCam(p1[0], p1[1], p1[2]);
+    const b = worldToCam(p2[0], p2[1], p2[2]);
+    const nearZ = 0.35;
+    if (a.z < nearZ && b.z < nearZ) return;
+    let c1 = a, c2 = b;
+    if (a.z < nearZ) {
+      const t = (nearZ - a.z) / (b.z - a.z);
+      c1 = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: nearZ };
+    } else if (b.z < nearZ) {
+      const t = (nearZ - b.z) / (a.z - b.z);
+      c2 = { x: b.x + (a.x - b.x) * t, y: b.y + (a.y - b.y) * t, z: nearZ };
+    }
+    const fov = state.ads ? FOV_SCALE * 1.24 : FOV_SCALE;
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5 + c1.x * (fov / c1.z), H * 0.5 - c1.y * (fov / c1.z));
+    ctx.lineTo(W * 0.5 + c2.x * (fov / c2.z), H * 0.5 - c2.y * (fov / c2.z));
+    ctx.stroke();
+  }
+
+  // =========================================================================
+  // 9. UPDATE LOOP
+  // =========================================================================
+  function update(dt) {
+    if (!state.running) return;
+    state.time += dt;
+    state.missionSeconds += dt;
+    state.battery = Math.max(1.0, state.battery - dt * 0.004);
+
+    // Update R-CAM Header HUD
+    const secTotal = Math.floor(state.missionSeconds) % 86400;
+    const hh = String(Math.floor(secTotal / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((secTotal % 3600) / 60)).padStart(2, '0');
+    const ss = String(secTotal % 60).padStart(2, '0');
+    el.hudHeaderText.textContent =
+      `74DIV-MOB-1PLT // R-CAM v1.2 | ${hh}:${mm}:${ss} | ${state.rcamStatus} | BAT ${Math.round(state.battery)}%`;
+
+    updateDialogue(dt);
+
+    // Smoothly decay auto-exposure, glitch, recoil, shake
+    state.exposure += (1.0 - state.exposure) * Math.min(1, dt * 3.8);
+    state.glitch = Math.max(0, state.glitch - dt * 1.6);
+    state.shakeImpulse = Math.max(0, state.shakeImpulse - dt * 2.2);
+    state.damageFlash = Math.max(0, state.damageFlash - dt * 2.4);
+    el.damageOverlay.style.opacity = String(Math.min(1, state.damageFlash + (state.player.hp < 35 ? 0.35 : 0)));
+
+    state.weapon.fireCooldown = Math.max(0, state.weapon.fireCooldown - dt);
+    state.weapon.muzzleFlash = Math.max(0, state.weapon.muzzleFlash - dt);
+    state.weapon.recoilKickZ *= Math.pow(0.001, dt);
+    state.weapon.recoilPitch *= Math.pow(0.008, dt);
+    state.weapon.recoilYaw *= Math.pow(0.008, dt);
+
+    // Reload timer
+    if (state.weapon.reloading) {
+      state.weapon.reloadTimer -= dt;
+      if (state.weapon.reloadTimer <= 0) {
+        state.weapon.reloading = false;
+        state.weapon.liveLoaded = true;
+        state.weapon.ammo = state.weapon.magSize;
+        updateObjectiveUI();
+      }
+    }
+
+    // Free-Aim & Camera Follow
+    const targetAimX = (state.mouseX / W - 0.5) * 2;
+    const targetAimY = (state.mouseY / H - 0.5) * 2;
+    state.aimX += (targetAimX - state.aimX) * Math.min(1, dt * 14);
+    state.aimY += (targetAimY - state.aimY) * Math.min(1, dt * 14);
+
+    // Stage-specific updates
+    if (state.stage === 'S1_DRIVE' || state.stage === 'S1_ARRIVED') {
+      updateScene1Drive(dt);
+    } else if (state.stage === 'S3_ESCAPE') {
+      updateScene3Escape(dt);
+    } else {
+      updateOnFoot(dt);
+    }
+
+    // Update Rain & Particles
+    for (const r of rainParticles) {
+      r.y += r.speed * dt;
+      r.x -= r.speed * 0.12 * dt;
+      if (r.y > H) { r.y = -20; r.x = Math.random() * (W + 120); }
+    }
+    for (let i = state.sparks.length - 1; i >= 0; i--) {
+      const s = state.sparks[i];
+      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      s.vy -= 9.5 * dt;
+      s.life -= dt;
+      if (s.life <= 0) state.sparks.splice(i, 1);
+    }
+    for (let i = state.tracers.length - 1; i >= 0; i--) {
+      state.tracers[i].life -= dt;
+      if (state.tracers[i].life <= 0) state.tracers.splice(i, 1);
+    }
+    for (let i = state.shells.length - 1; i >= 0; i--) {
+      const sh = state.shells[i];
+      sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.vy += 680 * dt; sh.rot += 14 * dt; sh.life -= dt;
+      if (sh.life <= 0) state.shells.splice(i, 1);
+    }
+  }
+
+  function updateScene1Drive(dt) {
+    // Wiper cycle
+    state.wiperPhase += dt * 2.1;
+    const sign = Math.sin(state.wiperPhase) >= 0 ? 1 : -1;
+    if (sign !== state.lastWiperSign) {
+      state.lastWiperSign = sign;
+      audio.playWiper();
+    }
+
+    if (state.stage === 'S1_DRIVE') {
+      state.driveProgress = Math.min(1.0, state.driveProgress + dt * 0.032);
+      if (state.driveProgress >= 1.0) {
+        state.stage = 'S1_ARRIVED';
+        audio.setEngine(0.14, 42);
+        updateObjectiveUI();
+      }
+    }
+
+    const shake = state.shakeScale;
+    const speedFactor = state.stage === 'S1_DRIVE' ? 1.0 : 0.15;
+    state.player.yaw = state.aimX * 0.28 + Math.sin(state.time * 1.4) * 0.008 * shake;
+    state.player.pitch = -0.03 - state.aimY * 0.18 + Math.sin(state.time * 7.5) * 0.006 * speedFactor * shake;
+    state.player.roll = Math.cos(state.time * 4.2) * 0.012 * speedFactor * shake;
+  }
+
+  function updateScene3Escape(dt) {
+    state.wiperPhase += dt * 3.0;
+    state.escapeDist += dt * 11.5;
+
+    const shake = state.shakeScale;
+    state.player.yaw = state.aimX * 0.22 + Math.sin(state.time * 11.0) * 0.014 * shake;
+    state.player.pitch = -0.02 - state.aimY * 0.15 + Math.sin(state.time * 13.0) * 0.012 * shake;
+    state.player.roll = Math.cos(state.time * 9.0) * 0.02 * shake;
+
+    // Occasional trailing suppressed spark off hood
+    if (Math.random() < dt * 1.4 && state.escapeDist < 42) {
+      audio.playRicochet(false);
+      state.shakeImpulse = 0.25;
+      state.glitch = 0.22;
+    }
+
+    if (state.escapeDist > 68 && !state.dlg.rowId) {
+      finishChapter1();
+    }
+  }
+
+  function updateOnFoot(dt) {
+    const p = state.player;
+    const shake = state.shakeScale;
+
+    // Look around with free-aim edge panning + Q/E or Arrow keys
+    let turnSpeed = 0;
+    if (Math.abs(state.aimX) > 0.38) {
+      turnSpeed = (state.aimX - Math.sign(state.aimX) * 0.38) * 1.75;
+    }
+    if (state.keys['KeyQ'] || state.keys['ArrowLeft']) turnSpeed -= 1.45;
+    if (state.keys['KeyE'] && false) {} // E is interact
+    if (state.keys['ArrowRight']) turnSpeed += 1.45;
+
+    p.yaw = Math.max(-1.45, Math.min(1.45, p.yaw + turnSpeed * dt));
+    const targetPitch = Math.max(-0.48, Math.min(0.45, -state.aimY * 0.34 + state.weapon.recoilPitch));
+    p.pitch += (targetPitch - p.pitch) * Math.min(1, dt * 10);
+
+    // Movement WASD
+    let forward = 0, strafe = 0;
+    if (state.keys['KeyW'] || state.keys['ArrowUp']) forward += 1;
+    if (state.keys['KeyS'] || state.keys['ArrowDown']) forward -= 1;
+    if (state.keys['KeyD']) strafe += 1;
+    if (state.keys['KeyA']) strafe -= 1;
+
+    const moving = forward !== 0 || strafe !== 0;
+    const speed = (p.crouch ? 1.85 : 3.25) * (state.ads ? 0.65 : 1.0);
+    if (moving) {
+      const len = Math.hypot(forward, strafe);
+      forward /= len; strafe /= len;
+      const nx = p.x + (Math.sin(p.yaw) * forward + Math.cos(p.yaw) * strafe) * speed * dt;
+      const nz = p.z + (Math.cos(p.yaw) * forward - Math.sin(p.yaw) * strafe) * speed * dt;
+
+      // Arena bounds & simple collision with Hyunma & warehouse
+      const clampX = Math.max(-8.2, Math.min(8.2, nx));
+      const clampZ = Math.max(-1.0, Math.min(16.2, nz));
+      // Keep out of Hyunma solid hull box: x in [-4.5, -1.7], z in [0.8, 5.4]
+      const insideCar = (clampX > -4.6 && clampX < -1.65 && clampZ > 0.7 && clampZ < 5.5);
+      if (!insideCar) {
+        p.x = clampX;
+        p.z = clampZ;
+      }
+
+      p.walkPhase += dt * (p.crouch ? 6.5 : 9.2);
+      const stepSin = Math.sin(p.walkPhase);
+      if (p.lastStepSin >= 0 && stepSin < 0) audio.playFootstep();
+      p.lastStepSin = stepSin;
+    } else {
+      p.walkPhase += dt * 1.8; // Subtle breathing
+    }
+
+    // Height & bodycam roll bobbing
+    const baseHeight = p.crouch ? 1.02 : 1.62;
+    const bobY = moving ? Math.abs(Math.sin(p.walkPhase)) * 0.065 * shake : Math.sin(p.walkPhase) * 0.012 * shake;
+    p.y += (baseHeight + bobY - p.y) * Math.min(1, dt * 12);
+
+    const impulseRoll = (Math.random() - 0.5) * 0.07 * state.shakeImpulse * shake;
+    const moveRoll = moving ? Math.cos(p.walkPhase) * 0.022 * shake : Math.sin(state.time * 1.1) * 0.006 * shake;
+    p.roll = moveRoll + impulseRoll + state.weapon.recoilYaw * 0.4;
+
+    // Cover check: behind Hyunma rear tire / right rear quarter (x in [-4.8, -0.5], z in [-0.6, 5.4])
+    const behindHyunma = (p.x > -5.1 && p.x < -0.7 && p.z < 5.1);
+    p.inCover = p.crouch && behindHyunma;
+
+    // Continuous firing while holding left mouse
+    if (state.mouseDown) {
+      tryFireWeapon();
+    }
+
+    // Scene 2 Auto-Trigger when approaching puddle helmet
+    if (state.stage === 'S2_SEARCH') {
+      const distPuddle = Math.hypot(p.x - 0.5, p.z - 11.2);
+      if (distPuddle < 4.2) {
+        beginScene2Inspection();
+      } else {
+        updateObjectiveUI();
+      }
+    }
+
+    // Kwak walking into the line of fire in Scene 2
+    if (state.stage === 'S2_KWAK_WALK') {
+      state.kwak.z = Math.min(17.2, state.kwak.z + dt * 0.55);
+      state.kwak.x += (0.25 - state.kwak.x) * dt * 0.5;
+    }
+
+    // Kwak fall animation
+    if (!state.kwak.alive && state.kwak.fallAnim < 1.0) {
+      state.kwak.fallAnim = Math.min(1.0, state.kwak.fallAnim + dt * 3.4);
+    }
+
+    // Scene 3 Ambush Combat AI
+    if (state.stage === 'S3_AMBUSH') {
+      state.s3Time += dt;
+      // Activate flanking assassin after 5 seconds
+      if (state.s3Time > 5.0 && state.assassins[2] && !state.assassins[2].active) {
+        state.assassins[2].active = true;
+      }
+
+      // Regenerate slight breath/composure in cover
+      if (p.inCover && p.hp < 100) {
+        p.hp = Math.min(100, p.hp + dt * 6.5);
+      }
+
+      // Lee Do-hyun covering fire
+      state.dohyun.muzzle = Math.max(0, state.dohyun.muzzle - dt);
+      state.dohyun.fireTimer -= dt;
+      if (state.dohyun.fireTimer <= 0 && state.s3Time > 2.2) {
+        state.dohyun.fireTimer = 1.6 + Math.random() * 1.4;
+        state.dohyun.muzzle = 0.08;
+        audio.playK2C1Shot(true);
+        state.tracers.push({
+          x1: state.dohyun.x + 0.3, y1: 1.1, z1: state.dohyun.z + 0.5,
+          x2: (Math.random() - 0.5) * 4.0, y2: 1.3 + Math.random() * 0.8, z2: 20.5,
+          color: 'rgba(255,210,120,0.65)', life: 0.08
+        });
+      }
+
+      // Assassins suppressed fire
+      for (const a of state.assassins) {
+        if (!a.active || a.hp <= 0) continue;
+        a.muzzle = Math.max(0, a.muzzle - dt);
+        if (a.suppressed > 0) {
+          a.suppressed -= dt;
+          continue;
+        }
+        a.fireTimer -= dt;
+        if (a.fireTimer <= 0) {
+          a.fireTimer = 1.55 + Math.random() * 1.45;
+          a.muzzle = 0.06;
+          audio.playSuppressedShot();
+
+          // Aim toward player or Hyunma cover
+          const hitCover = p.inCover || Math.random() < 0.32;
+          if (hitCover) {
+            const hx = -2.8 + (Math.random() - 0.5) * 1.4;
+            const hy = 0.9 + Math.random() * 0.8;
+            const hz = 4.9;
+            state.tracers.push({
+              x1: a.x, y1: a.y + 1.35, z1: a.z - 0.4,
+              x2: hx, y2: hy, z2: hz,
+              color: 'rgba(255,230,170,0.45)', life: 0.07
+            });
+            spawnSparks(hx, hy, hz, 8);
+            audio.playRicochet(Math.random() < 0.3);
+            state.shakeImpulse = Math.max(state.shakeImpulse, 0.14);
+          } else {
+            // Player exposed!
+            state.tracers.push({
+              x1: a.x, y1: a.y + 1.35, z1: a.z - 0.4,
+              x2: p.x + (Math.random() - 0.5) * 0.6, y2: p.y - 0.15, z2: p.z + 0.4,
+              color: 'rgba(255,150,110,0.65)', life: 0.08
+            });
+            const dmg = p.crouch ? 8 : 15;
+            p.hp -= dmg;
+            state.stats.hitsTaken++;
+            state.damageFlash = 0.85;
+            state.glitch = 0.65;
+            state.shakeImpulse = 0.55;
+            if (p.hp <= 0) {
+              triggerKIA();
+              return;
+            }
+          }
+        }
+      }
+
+      // Refresh escape proximity prompt
+      updateObjectiveUI();
+    }
+  }
+
+  // =========================================================================
+  // 10. 3D SCENE RENDERER (Hyunma Cabin + Coastal Night Warehouse + K2C1)
+  // =========================================================================
+  function renderScene() {
+    ctx.clearRect(0, 0, W, H);
+
+    if (state.stage === 'S1_DRIVE' || state.stage === 'S1_ARRIVED') {
+      renderHyunmaDrivingScene(false);
+    } else if (state.stage === 'S3_ESCAPE') {
+      renderHyunmaDrivingScene(true);
+    } else {
+      renderCoastalWarehouseScene();
+    }
+
+    // Rain overlay streaks
+    ctx.strokeStyle = 'rgba(185, 210, 235, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const r of rainParticles) {
+      ctx.moveTo(r.x, r.y);
+      ctx.lineTo(r.x - r.len * 0.12, r.y + r.len);
+    }
+    ctx.stroke();
+
+    // Run WebGL Bodycam Post-Process Shader
+    post.render({
+      time: state.time,
+      fisheye: state.fisheye,
+      chromatic: 0.0055 + state.glitch * 0.018,
+      isoNoise: 0.085,
+      vignette: 0.42,
+      exposure: state.exposure,
+      glitch: state.glitch
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Scene 1 & Scene 3 Reverse Escape — Inside Hyunma (K151) Armored Cabin
+  // -------------------------------------------------------------------------
+  function renderHyunmaDrivingScene(isReverse) {
+    const horizonY = H * 0.48 - state.player.pitch * 360;
+    const shiftX = -state.player.yaw * 420;
+
+    // Night sky + coastal fog gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 30);
+    sky.addColorStop(0, '#03050a');
+    sky.addColorStop(0.65, '#09101a');
+    sky.addColorStop(1, '#121c27');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Dark sea on left horizon
+    ctx.fillStyle = '#060c14';
+    ctx.fillRect(0, horizonY, W * 0.5 + shiftX, H - horizonY);
+
+    // Wet coastal asphalt road trapezoid
+    const roadTopX = W * 0.5 + shiftX;
+    const roadGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+    roadGrad.addColorStop(0, '#0d131b');
+    roadGrad.addColorStop(0.5, '#171f29');
+    roadGrad.addColorStop(1, '#0c1117');
+    ctx.fillStyle = roadGrad;
+    ctx.beginPath();
+    ctx.moveTo(roadTopX - 42, horizonY);
+    ctx.lineTo(roadTopX + 42, horizonY);
+    ctx.lineTo(roadTopX + 540, H);
+    ctx.lineTo(roadTopX - 540, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Headlight wet road reflection cone
+    const headGrad = ctx.createRadialGradient(roadTopX, H * 0.72, 18, roadTopX, H * 0.66, 360);
+    headGrad.addColorStop(0, 'rgba(255, 232, 180, 0.28)');
+    headGrad.addColorStop(0.5, 'rgba(180, 200, 210, 0.08)');
+    headGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = headGrad;
+    ctx.fillRect(0, horizonY - 10, W, H - horizonY + 10);
+
+    // Passing broken/lit sodium streetlights & road dashes
+    const roadScroll = isReverse ? (1.0 - (state.escapeDist * 0.07) % 1) : ((state.driveProgress * 12) % 1);
+    for (let i = 0; i < 6; i++) {
+      let depth = (i + (1 - roadScroll)) / 6; // 0.05..1.0
+      if (depth < 0.04) continue;
+      const persp = 1 / (depth * 4.5 + 0.22);
+      const y = horizonY + persp * 95;
+      // Road dashed line
+      ctx.fillStyle = `rgba(210, 190, 110, ${Math.min(0.45, persp * 0.25)})`;
+      ctx.fillRect(roadTopX - 2 * persp, y, 4 * persp, 16 * persp);
+
+      // Streetlamp pole on right (half broken!)
+      const poleX = roadTopX + 125 * persp;
+      const poleTopY = y - 165 * persp;
+      ctx.strokeStyle = 'rgba(25, 32, 42, 0.9)';
+      ctx.lineWidth = Math.max(1.5, 4 * persp);
+      ctx.beginPath();
+      ctx.moveTo(poleX, y);
+      ctx.lineTo(poleX, poleTopY);
+      ctx.lineTo(poleX - 32 * persp, poleTopY);
+      ctx.stroke();
+
+      const lampLit = (i % 2 === 0);
+      if (lampLit) {
+        const flicker = (Math.sin(state.time * 21 + i * 3) > -0.75) ? 1 : 0.3;
+        const glowR = 55 * persp;
+        const lg = ctx.createRadialGradient(poleX - 32 * persp, poleTopY, 1, poleX - 32 * persp, poleTopY, glowR);
+        lg.addColorStop(0, `rgba(255, 175, 75, ${0.85 * flicker})`);
+        lg.addColorStop(0.4, `rgba(255, 130, 40, ${0.22 * flicker})`);
+        lg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(poleX - 32 * persp, poleTopY, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Distant / Receding Fishing Warehouse Silhouette
+    const whScale = isReverse
+      ? Math.max(0.18, 1.0 / (1.0 + state.escapeDist * 0.065))
+      : Math.max(0.12, Math.pow(state.driveProgress, 1.7));
+
+    if (whScale > 0.14) {
+      const wW = 340 * whScale;
+      const wH = 135 * whScale;
+      const wx = roadTopX - wW * 0.45;
+      const wy = horizonY - wH * 0.72 + whScale * 45;
+      ctx.fillStyle = '#0e1319';
+      ctx.fillRect(wx, wy, wW, wH);
+      // Dark open sliding doorway
+      ctx.fillStyle = '#020305';
+      ctx.fillRect(wx + wW * 0.36, wy + wH * 0.32, wW * 0.22, wH * 0.68);
+      // Signboard
+      ctx.fillStyle = 'rgba(65, 78, 92, 0.7)';
+      ctx.fillRect(wx + wW * 0.22, wy + wH * 0.12, wW * 0.56, wH * 0.12);
+
+      // On reverse escape, show Kwak's dropped flashlight beam receding on the wet gravel
+      if (isReverse) {
+        const fx = roadTopX + 20 * whScale;
+        const fy = wy + wH + 22 * whScale;
+        const fg = ctx.createRadialGradient(fx, fy, 2, fx + 45 * whScale, fy + 10 * whScale, 90 * whScale);
+        fg.addColorStop(0, 'rgba(225, 240, 255, 0.55)');
+        fg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(fx + 20 * whScale, fy, 80 * whScale, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (state.driveProgress > 0.78) {
+        // Puddle + helmet illuminated by headlights on arrival
+        const px = roadTopX + 10;
+        const py = horizonY + 85 * whScale;
+        ctx.fillStyle = 'rgba(95, 16, 16, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, 34 * whScale, 9 * whScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#263022';
+        ctx.beginPath();
+        ctx.arc(px - 10 * whScale, py - 4 * whScale, 9 * whScale, Math.PI, 0);
+        ctx.fill();
+      }
+    }
+
+    // Bulletproof Windshield Spiderweb Cracks (during Reverse Escape)
+    for (const c of state.windshieldCracks) {
+      const cx = c.nx * W + shiftX * 0.15;
+      const cy = c.ny * H;
+      ctx.strokeStyle = 'rgba(225, 240, 255, 0.78)';
+      ctx.lineWidth = 1.6;
+      for (const ray of c.rays) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ray.ang) * ray.len, cy + Math.sin(ray.ang) * ray.len);
+        ctx.stroke();
+      }
+      // Concentric web rings
+      ctx.strokeStyle = 'rgba(210, 232, 255, 0.42)';
+      ctx.lineWidth = 1;
+      for (const rad of [14, 28, 46]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Impact center chip
+      ctx.fillStyle = 'rgba(240, 248, 255, 0.9)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Animated Twin Windshield Wipers
+    const wiperAngle = -Math.PI * 0.85 + (Math.sin(state.wiperPhase) * 0.5 + 0.5) * Math.PI * 0.65;
+    ctx.strokeStyle = '#090b0f';
+    ctx.lineWidth = 5;
+    [W * 0.28, W * 0.66].forEach(bx => {
+      const by = H * 0.78;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(wiperAngle) * 230, by + Math.sin(wiperAngle) * 230);
+      ctx.stroke();
+    });
+
+    // Hyunma (K151) Armored Interior Frame & Crew Silhouettes
+    // Driver silhouette (Choi Min-su, front-left)
+    ctx.fillStyle = '#07090d';
+    ctx.beginPath();
+    ctx.ellipse(W * 0.24 + shiftX * 0.12, H * 0.74, 65, 95, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(W * 0.25 + shiftX * 0.12, H * 0.57, 38, 0, Math.PI * 2); // Helmet
+    ctx.fill();
+
+    // Front passenger silhouette (Kwak Min-seong, ONLY during Scene 1 approach!)
+    if (!isReverse) {
+      ctx.fillStyle = '#080b10';
+      ctx.beginPath();
+      ctx.ellipse(W * 0.77 + shiftX * 0.12, H * 0.74, 68, 95, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(W * 0.75 + shiftX * 0.12, H * 0.56, 39, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Armored windshield pillars & roof frame
+    ctx.fillStyle = '#06070a';
+    ctx.fillRect(0, 0, W, 58); // Roof header
+    ctx.fillRect(0, 0, 52, H); // Left A-pillar
+    ctx.fillRect(W - 52, 0, 52, H); // Right A-pillar
+    ctx.fillRect(W * 0.492 + shiftX * 0.08, 45, 16, H * 0.72); // Split armored center bar
+    ctx.fillRect(0, H * 0.74, W, H * 0.26); // Armored dashboard
+
+    // Rearview mirror
+    ctx.fillStyle = '#0b0e14';
+    ctx.fillRect(W * 0.44 + shiftX * 0.08, 62, 118, 34);
+    ctx.strokeStyle = '#1f2937';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W * 0.44 + shiftX * 0.08, 62, 118, 34);
+
+    // Dim green military dashboard gauges
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.35)';
+    ctx.beginPath();
+    ctx.arc(W * 0.24, H * 0.85, 22, 0, Math.PI * 2);
+    ctx.arc(W * 0.31, H * 0.85, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.6)';
+    ctx.fillRect(W * 0.48, H * 0.82, 34, 9); // Radio unit glow
+  }
+
+  // -------------------------------------------------------------------------
+  // Scene 2 & Scene 3 — On-Foot 3D Coastal Fishing Warehouse & Hyunma Cover
+  // -------------------------------------------------------------------------
+  function renderCoastalWarehouseScene() {
+    const horizonY = H * 0.5 + state.player.pitch * FOV_SCALE;
+
+    // 1. Pitch-dark coastal night sky & sea fog
+    const sky = ctx.createLinearGradient(0, 0, 0, Math.max(40, horizonY + 25));
+    sky.addColorStop(0, '#020408');
+    sky.addColorStop(0.7, '#070e17');
+    sky.addColorStop(1, '#101a25');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Ground gravel fill
+    const gnd = ctx.createLinearGradient(0, Math.max(0, horizonY - 10), 0, H);
+    gnd.addColorStop(0, '#0c1218');
+    gnd.addColorStop(0.45, '#131a22');
+    gnd.addColorStop(1, '#090d12');
+    ctx.fillStyle = gnd;
+    ctx.fillRect(0, Math.max(0, horizonY - 10), W, H);
+
+    // 2. Coastal concrete breakwater wall on left (x = -9.5)
+    drawPoly3D([
+      [-9.5, 0, -2], [-9.5, 0, 28], [-9.5, 1.35, 28], [-9.5, 1.35, -2]
+    ], '#182028', '#24303c', 1);
+
+    // 3. Flickering Sodium Streetlamp (x = -6.5, z = 14.5)
+    const lampFlicker = (Math.sin(state.time * 19.0) > -0.78) ? 1.0 : 0.28;
+    drawLine3D([-6.8, 0, 14.5], [-6.8, 6.2, 14.5], '#1e2733', 4);
+    drawLine3D([-6.8, 6.2, 14.5], [-5.2, 6.2, 14.5], '#1e2733', 3);
+    const lampPt = projectPoint(-5.2, 6.1, 14.5);
+    if (lampPt.visible) {
+      const r = Math.min(240, lampPt.scale * 2.8);
+      const lg = ctx.createRadialGradient(lampPt.sx, lampPt.sy, 2, lampPt.sx, lampPt.sy, r);
+      lg.addColorStop(0, `rgba(255, 185, 85, ${0.95 * lampFlicker})`);
+      lg.addColorStop(0.3, `rgba(255, 130, 42, ${0.28 * lampFlicker})`);
+      lg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lampPt.sx, lampPt.sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Wet gravel orange puddle glow under streetlamp
+    drawPoly3D([
+      [-7.2, 0.01, 10.5], [-1.8, 0.01, 10.5], [-1.8, 0.01, 17.5], [-7.2, 0.01, 17.5]
+    ], `rgba(255, 145, 55, ${0.06 * lampFlicker})`);
+
+    // 4. Coastal Fishing Warehouse (어촌 창고, z = 21.0)
+    const flashBoost = state.weapon.muzzleFlash > 0 ? 18 : 0;
+    const wallTone = `rgb(${24 + flashBoost}, ${30 + flashBoost}, ${38 + flashBoost})`;
+    const roofTone = `rgb(${16 + flashBoost}, ${21 + flashBoost}, ${28 + flashBoost})`;
+
+    // Main front corrugated facade
+    drawPoly3D([[-7.2, 0, 21.0], [7.2, 0, 21.0], [7.2, 4.3, 21.0], [-7.2, 4.3, 21.0]], wallTone, '#2c3744', 1);
+    // Pitched gable roof
+    drawPoly3D([[-7.5, 4.3, 21.0], [7.5, 4.3, 21.0], [0, 5.8, 21.0]], roofTone, '#242e39', 1);
+
+    // Vertical corrugated metal rib lines
+    for (let x = -6.5; x <= 6.5; x += 1.3) {
+      drawLine3D([x, 0, 20.98], [x, 4.3, 20.98], 'rgba(10,14,20,0.5)', 1);
+    }
+
+    // Weathered Korean warehouse sign ("어촌계 공동창고")
+    drawPoly3D([[-3.0, 3.25, 20.95], [3.0, 3.25, 20.95], [3.0, 3.92, 20.95], [-3.0, 3.92, 20.95]], '#28333e', '#465564', 1);
+    const signCenter = projectPoint(0, 3.58, 20.94);
+    if (signCenter.visible && signCenter.scale > 12) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(205, 215, 224, 0.65)';
+      ctx.font = `bold ${Math.max(9, Math.min(20, signCenter.scale * 0.45))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('어촌계 공동창고', signCenter.sx, signCenter.sy);
+      ctx.restore();
+    }
+
+    // Pitch-black open doorway & half-slid rusted iron door
+    drawPoly3D([[-1.5, 0, 20.96], [1.5, 0, 20.96], [1.5, 2.75, 20.96], [-1.5, 2.75, 20.96]], '#020305', '#1d252e', 1);
+    // Half-closed rusted steel door covering right half
+    drawPoly3D([[0.25, 0, 20.91], [2.4, 0, 20.91], [2.4, 2.78, 20.91], [0.25, 2.78, 20.91]], '#2b2421', '#3f322c', 1.2);
+
+    // Broken rusted side window on right (x = 3.5..5.6)
+    drawPoly3D([[3.5, 1.35, 20.96], [5.5, 1.35, 20.96], [5.5, 2.45, 20.96], [3.5, 2.45, 20.96]], '#030407', '#443934', 1.5);
+
+    // Blue Korean Plastic Fishing Crates (어구 상자) left flank
+    drawPoly3D([[-6.2, 0, 16.5], [-4.4, 0, 16.5], [-4.4, 1.15, 16.5], [-6.2, 1.15, 16.5]], '#133a63', '#1e5288', 1);
+    drawPoly3D([[-6.2, 1.15, 16.5], [-4.4, 1.15, 16.5], [-4.4, 1.15, 17.8], [-6.2, 1.15, 17.8]], '#1a497a', '#235e9c', 1);
+
+    // 5. Puddle + Blood Stain + Overturned Old ROK Helmet (x = 0.5, z = 11.2)
+    drawPoly3D([
+      [-0.9, 0.01, 10.2], [1.9, 0.01, 10.2], [1.9, 0.01, 12.2], [-0.9, 0.01, 12.2]
+    ], 'rgba(26, 38, 52, 0.65)');
+    drawPoly3D([
+      [-0.2, 0.015, 10.7], [1.1, 0.015, 10.8], [0.9, 0.015, 11.7], [-0.3, 0.015, 11.5]
+    ], 'rgba(110, 14, 18, 0.72)');
+    const helmPt = projectPoint(0.35, 0.16, 11.15);
+    if (helmPt.visible) {
+      const hr = Math.max(4, helmPt.scale * 0.22);
+      ctx.fillStyle = '#2d3726';
+      ctx.strokeStyle = '#47553d';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(helmPt.sx, helmPt.sy, hr, 0, Math.PI, false); // Overturned bowl
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 6. Hyunma (K151) Armored Tactical Vehicle (Parked on Left: x = -4.2..-1.9, z = 1.0..5.2)
+    renderHyunmaWorld3D();
+
+    // 7. Assassins inside doorway / window / behind crates
+    for (const a of state.assassins) {
+      if (!a.active || a.hp <= 0) continue;
+      renderSoldierSilhouette(a.x, a.y, a.z, '#080b10', a.muzzle > 0, false, a.suppressed > 0);
+    }
+
+    // 8. Squadmates: Kwak Min-seong & Lee Do-hyun
+    renderKwak();
+    renderSoldierSilhouette(state.dohyun.x, 0, state.dohyun.z, '#1b241c', state.dohyun.muzzle > 0, state.dohyun.cover, false);
+
+    // 9. Bullet Tracers & Armor Ricochet Sparks
+    for (const tr of state.tracers) {
+      drawLine3D([tr.x1, tr.y1, tr.z1], [tr.x2, tr.y2, tr.z2], tr.color, 2.0);
+    }
+    for (const sp of state.sparks) {
+      const p = projectPoint(sp.x, sp.y, sp.z);
+      if (p.visible) {
+        ctx.fillStyle = `rgba(255, ${170 + Math.floor(Math.random() * 80)}, 70, ${Math.min(1, sp.life * 4)})`;
+        ctx.fillRect(p.sx - 1.5, p.sy - 1.5, 3, 3);
+      }
+    }
+
+    // 10. Player Tactical Flashlight Beam (Follows Free-Aim!)
+    if (state.weapon.flashlight) {
+      const fx = W * 0.5 + state.aimX * (state.ads ? 75 : 200);
+      const fy = H * 0.5 + state.aimY * (state.ads ? 55 : 135);
+      const beam = ctx.createRadialGradient(fx, fy, 12, fx, fy, state.ads ? 240 : 285);
+      beam.addColorStop(0, 'rgba(235, 245, 255, 0.34)');
+      beam.addColorStop(0.35, 'rgba(180, 210, 235, 0.14)');
+      beam.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = beam;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // 11. First-Person K2C1 Rifle Viewmodel (Free-Aim + Recoil + Live Mag Reload)
+    renderK2C1Viewmodel();
+  }
+
+  function renderHyunmaWorld3D() {
+    // Rear face (cover face at z = 1.0)
+    drawPoly3D([[-4.3, 0.35, 1.0], [-1.9, 0.35, 1.0], [-1.9, 2.05, 1.0], [-4.3, 2.05, 1.0]], '#1f281f', '#313d30', 1.2);
+    // Right armored side (facing player at x = -1.9)
+    drawPoly3D([[-1.9, 0.35, 1.0], [-1.9, 0.35, 5.2], [-1.9, 2.05, 5.2], [-1.9, 2.05, 1.0]], '#232e22', '#374536', 1.2);
+    // Armored windows on right side
+    drawPoly3D([[-1.88, 1.22, 1.8], [-1.88, 1.22, 3.1], [-1.88, 1.82, 3.1], [-1.88, 1.82, 1.8]], '#0d1822', '#425042', 1);
+    drawPoly3D([[-1.88, 1.22, 3.3], [-1.88, 1.22, 4.4], [-1.88, 1.82, 4.4], [-1.88, 1.82, 3.3]], '#0d1822', '#425042', 1);
+    // Roof
+    drawPoly3D([[-4.3, 2.05, 1.0], [-1.9, 2.05, 1.0], [-1.9, 2.05, 5.2], [-4.3, 2.05, 5.2]], '#192119', '#2b362b', 1);
+    // Front hood
+    drawPoly3D([[-4.3, 0.35, 5.2], [-1.9, 0.35, 5.2], [-1.9, 1.35, 5.2], [-4.3, 1.35, 5.2]], '#1d261d', '#313d30', 1);
+    // Rear & front heavy armored tires
+    for (const tz of [1.75, 4.45]) {
+      const tp = projectPoint(-1.85, 0.42, tz);
+      if (tp.visible) {
+        const r = tp.scale * 0.44;
+        ctx.fillStyle = '#090b0d';
+        ctx.beginPath();
+        ctx.arc(tp.sx, tp.sy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#262b30';
+        ctx.lineWidth = Math.max(1.5, r * 0.14);
+        ctx.stroke();
+      }
+    }
+    // Red taillights on rear (guides player back to vehicle during escape!)
+    for (const tx of [-4.05, -2.15]) {
+      const lp = projectPoint(tx, 0.92, 0.98);
+      if (lp.visible) {
+        const glow = state.s3EscapeReady ? 1.0 : 0.55;
+        const r = Math.max(6, lp.scale * 0.25);
+        const g = ctx.createRadialGradient(lp.sx, lp.sy, 1, lp.sx, lp.sy, r);
+        g.addColorStop(0, `rgba(255, 50, 40, ${glow})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(lp.sx, lp.sy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Headlight volumetric beam forward onto gravel/puddle
+    drawPoly3D([
+      [-3.9, 0.02, 5.4], [-2.1, 0.02, 5.4], [2.4, 0.02, 18.5], [-4.5, 0.02, 18.5]
+    ], 'rgba(255, 232, 175, 0.085)');
+  }
+
+  function renderKwak() {
+    const k = state.kwak;
+    if (k.alive) {
+      renderSoldierSilhouette(k.x, 0, k.z, '#212b20', false, false, false);
+      // Kwak's tactical flashlight beam pointing into warehouse doorway
+      const lp = projectPoint(k.x + 0.15, 1.35, k.z + 0.3);
+      const tgt = projectPoint(0.0, 1.2, 20.8);
+      if (lp.visible && tgt.visible) {
+        const g = ctx.createLinearGradient(lp.sx, lp.sy, tgt.sx, tgt.sy);
+        g.addColorStop(0, 'rgba(230, 244, 255, 0.42)');
+        g.addColorStop(1, 'rgba(200, 225, 255, 0.03)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(lp.sx - 3, lp.sy - 3);
+        ctx.lineTo(tgt.sx - 55, tgt.sy - 45);
+        ctx.lineTo(tgt.sx + 55, tgt.sy + 45);
+        ctx.lineTo(lp.sx + 3, lp.sy + 3);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else {
+      // Collapsed sideways body + dropped flashlight glow on gravel
+      const fall = k.fallAnim;
+      const p1 = projectPoint(k.x, 0.18 + (1 - fall) * 0.9, k.z);
+      const p2 = projectPoint(k.x + 1.25 * fall, 0.14, k.z - 0.2);
+      if (p1.visible && p2.visible) {
+        ctx.strokeStyle = '#1b231b';
+        ctx.lineWidth = Math.max(5, p1.scale * 0.36);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+        ctx.stroke();
+
+        // Dropped rolling flashlight beam across wet puddle
+        const fg = ctx.createRadialGradient(p2.sx, p2.sy, 2, p2.sx + 38, p2.sy + 6, Math.max(30, p2.scale * 1.4));
+        fg.addColorStop(0, 'rgba(220, 240, 255, 0.45)');
+        fg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(p2.sx + 18, p2.sy, Math.max(30, p2.scale * 1.4), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function renderSoldierSilhouette(wx, wy, wz, color, muzzleOn, crouched, suppressed) {
+    const h = crouched ? 1.12 : (suppressed ? 1.28 : 1.72);
+    const feet = projectPoint(wx, wy, wz);
+    const head = projectPoint(wx, wy + h, wz);
+    if (!feet.visible || !head.visible) return;
+
+    const pxH = Math.max(10, feet.sy - head.sy);
+    const pxW = pxH * 0.36;
+
+    // Torso
+    ctx.fillStyle = color;
+    ctx.fillRect(head.sx - pxW * 0.5, head.sy + pxH * 0.2, pxW, pxH * 0.45);
+    // Legs
+    ctx.fillRect(head.sx - pxW * 0.45, head.sy + pxH * 0.65, pxW * 0.36, pxH * 0.35);
+    ctx.fillRect(head.sx + pxW * 0.09, head.sy + pxH * 0.65, pxW * 0.36, pxH * 0.35);
+    // Helmet
+    ctx.beginPath();
+    ctx.arc(head.sx, head.sy + pxH * 0.12, pxW * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle Muzzle Flash
+    if (muzzleOn) {
+      const mx = head.sx + pxW * 0.25;
+      const my = head.sy + pxH * 0.35;
+      const r = Math.max(14, pxH * 0.35);
+      const mg = ctx.createRadialGradient(mx, my, 2, mx, my, r);
+      mg.addColorStop(0, 'rgba(255, 248, 210, 0.98)');
+      mg.addColorStop(0.35, 'rgba(255, 165, 55, 0.65)');
+      mg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function renderK2C1Viewmodel() {
+    const w = state.weapon;
+    const swayX = Math.sin(state.player.walkPhase) * 9 * state.shakeScale;
+    const swayY = Math.abs(Math.cos(state.player.walkPhase)) * 7 * state.shakeScale;
+    const reloadDip = w.reloading ? Math.sin((1 - w.reloadTimer / 1.15) * Math.PI) * 110 : 0;
+
+    // Aim point & buttstock anchor (Helmet side-mount offset!)
+    const adsBlend = state.ads ? 1.0 : 0.0;
+    const muzzleX = W * (0.5 + state.aimX * (state.ads ? 0.07 : 0.20)) + swayX * (1 - adsBlend * 0.6);
+    const muzzleY = H * (0.54 + state.aimY * (state.ads ? 0.07 : 0.18)) + swayY * (1 - adsBlend * 0.6) - w.recoilKickZ * 24 + reloadDip;
+
+    const baseX = W * (state.ads ? 0.56 : 0.78) + state.aimX * 45 + swayX;
+    const baseY = H * (state.ads ? 0.95 : 1.02) + state.aimY * 30 + w.recoilKickZ * 32 + reloadDip;
+
+    ctx.save();
+
+    // Muzzle Flash Illumination
+    if (w.muzzleFlash > 0) {
+      const mf = ctx.createRadialGradient(muzzleX, muzzleY - 12, 4, muzzleX, muzzleY - 12, 130);
+      mf.addColorStop(0, 'rgba(255, 250, 225, 0.95)');
+      mf.addColorStop(0.28, 'rgba(255, 170, 60, 0.65)');
+      mgStopSafe(mf);
+      ctx.fillStyle = mf;
+      ctx.beginPath();
+      ctx.arc(muzzleX, muzzleY - 12, 130, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Gun Barrel & K2C1 Picatinny Rail Body
+    const ang = Math.atan2(muzzleY - baseY, muzzleX - baseX);
+    const len = Math.hypot(muzzleX - baseX, muzzleY - baseY);
+
+    ctx.translate(baseX, baseY);
+    ctx.rotate(ang);
+
+    const recvEnd = len * 0.74;
+    // Gloved support hand & digital camo sleeve
+    ctx.fillStyle = '#1c241b';
+    ctx.fillRect(-40, 12, len * 0.55, 54);
+    // Receiver & RIS quad-rail handguard body (matte dark gunmetal)
+    ctx.fillStyle = '#15191f';
+    ctx.strokeStyle = '#2d3540';
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(-20, -22, recvEnd + 20, 44);
+    ctx.strokeRect(-20, -22, recvEnd + 20, 44);
+
+    // K2C1 Picatinny Top Rail slots
+    ctx.fillStyle = '#252c35';
+    for (let rx = 6; rx < recvEnd - 10; rx += 14) {
+      ctx.fillRect(rx, -26, 8, 5);
+    }
+
+    // Gas Block & Seamless Barrel + 3-Prong Flash Hider
+    ctx.fillStyle = '#1b2028';
+    ctx.fillRect(recvEnd - 4, -14, 16, 26);
+    ctx.fillStyle = '#0e1116';
+    ctx.strokeStyle = '#262d36';
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(recvEnd + 8, -7, len - recvEnd - 6, 14);
+    ctx.strokeRect(recvEnd + 8, -7, len - recvEnd - 6, 14);
+    // Flash hider tip
+    ctx.fillStyle = '#1f252e';
+    ctx.fillRect(len - 8, -9, 14, 18);
+
+    // Tactical Flashlight Pod mounted flush on right rail
+    const podX = recvEnd - 54;
+    ctx.fillStyle = '#1f252d';
+    ctx.strokeStyle = '#333d4a';
+    ctx.fillRect(podX, 14, 46, 13);
+    ctx.strokeRect(podX, 14, 46, 13);
+    if (w.flashlight) {
+      ctx.fillStyle = 'rgba(235, 248, 255, 0.92)';
+      ctx.fillRect(podX + 46, 15, 4, 11);
+    }
+
+    // Live Magazine Indicator (visible angled 30-rd STANAG mag when loaded)
+    if (w.liveLoaded) {
+      ctx.fillStyle = '#20262e';
+      ctx.fillRect(len * 0.32, 22, 26, 46);
+      ctx.strokeStyle = '#38424f';
+      ctx.strokeRect(len * 0.32, 22, 26, 46);
+    }
+
+    // Rear & Front Iron Sights (attached cleanly to receiver & gas block)
+    ctx.fillStyle = '#2b3440';
+    ctx.fillRect(len * 0.14, -36, 10, 14);
+    ctx.fillRect(recvEnd + 2, -26, 6, 16);
+
+    ctx.restore();
+
+    // Ejecting Brass Shells
+    ctx.fillStyle = '#d4a64a';
+    for (const sh of state.shells) {
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.rotate(sh.rot);
+      ctx.fillRect(-5, -2, 10, 4);
+      ctx.restore();
+    }
+  }
+
+  function mgStopSafe(grad) {
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+  }
+
+  // =========================================================================
+  // 11. INPUT & UI EVENT WIRING
+  // =========================================================================
+  glCanvas.addEventListener('mousemove', e => {
+    const rect = glCanvas.getBoundingClientRect();
+    state.mouseX = ((e.clientX - rect.left) / rect.width) * W;
+    state.mouseY = ((e.clientY - rect.top) / rect.height) * H;
+  });
+
+  glCanvas.addEventListener('mousedown', e => {
+    if (!state.running) return;
+    if (e.button === 0) {
+      state.mouseDown = true;
+      if (state.stage === 'S1_ARRIVED') {
+        startScene2();
+      } else {
+        tryFireWeapon();
+      }
+    } else if (e.button === 2) {
+      state.ads = true;
+    }
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (e.button === 0) state.mouseDown = false;
+    if (e.button === 2) state.ads = false;
+  });
+
+  glCanvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  // Touch support on mobile
+  glCanvas.addEventListener('touchstart', e => {
+    if (!state.running) return;
+    const t = e.touches[0];
+    const rect = glCanvas.getBoundingClientRect();
+    state.mouseX = ((t.clientX - rect.left) / rect.width) * W;
+    state.mouseY = ((t.clientY - rect.top) / rect.height) * H;
+    if (state.stage === 'S1_ARRIVED') startScene2();
+    else tryFireWeapon();
+  }, { passive: true });
+
+  glCanvas.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    const rect = glCanvas.getBoundingClientRect();
+    state.mouseX = ((t.clientX - rect.left) / rect.width) * W;
+    state.mouseY = ((t.clientY - rect.top) / rect.height) * H;
+  }, { passive: true });
+
+  window.addEventListener('keydown', e => {
+    state.keys[e.code] = true;
+    if (!state.running) return;
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      e.preventDefault();
+    }
+    if (e.code === 'KeyR') triggerReload();
+    if (e.code === 'KeyF') toggleFlashlight();
+    if (e.code === 'KeyC' || e.code === 'ControlLeft') toggleCrouch();
+    if (e.code === 'KeyE' || e.code === 'Space') triggerInteract();
+    if (e.code === 'ShiftLeft') state.ads = true;
+  });
+
+  window.addEventListener('keyup', e => {
+    state.keys[e.code] = false;
+    if (e.code === 'ShiftLeft') state.ads = false;
+  });
+
+  // Buttons
+  document.getElementById('btnStartGame').addEventListener('click', startScene1);
+  document.getElementById('btnJumpS1').addEventListener('click', startScene1);
+  document.getElementById('btnJumpS2').addEventListener('click', startScene2);
+  document.getElementById('btnJumpS3').addEventListener('click', startScene3Direct);
+  document.getElementById('btnRetryCheckpoint').addEventListener('click', startScene3Direct);
+  document.getElementById('btnReplayAll').addEventListener('click', startScene1);
+
+  document.getElementById('actInteract').addEventListener('click', triggerInteract);
+  document.getElementById('actReload').addEventListener('click', triggerReload);
+  document.getElementById('actCrouch').addEventListener('click', toggleCrouch);
+  document.getElementById('actLight').addEventListener('click', toggleFlashlight);
+
+  el.btnMute.addEventListener('click', () => {
+    audio.init();
+    const nextMute = !audio.muted;
+    audio.setMuted(nextMute);
+    el.btnMute.textContent = nextMute ? 'SFX OFF' : 'SFX ON';
+  });
+
+  el.slFisheye.addEventListener('input', () => {
+    state.fisheye = parseFloat(el.slFisheye.value);
+    el.valFisheye.textContent = state.fisheye.toFixed(2);
+  });
+
+  el.slShake.addEventListener('input', () => {
+    const v = parseInt(el.slShake.value, 10);
+    state.shakeScale = v / 100;
+    el.valShake.textContent = `${v}%`;
+  });
+
+  el.chkCenterDot.addEventListener('change', () => {
+    el.centerDot.classList.toggle('hidden', !el.chkCenterDot.checked);
+  });
+
+  // =========================================================================
+  // 12. MAIN RAF LOOP
+  // =========================================================================
+  let lastTs = performance.now();
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    renderScene();
+    requestAnimationFrame(frame);
+  }
+  // Draw initial dark boot background frame
+  renderScene();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
