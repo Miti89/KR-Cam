@@ -18,6 +18,10 @@
 ## 저장소 구조
 ```text
 KR-Cam/
+├── KRCam.uproject                    # UE5.4 프로젝트 파일 (EnhancedInput, Metasound 활성화)
+├── Config/
+│   ├── DefaultEngine.ini             # Lumen, Virtual Shadow Maps, TSR, DX12 SM6 설정
+│   └── DefaultGame.ini               # 프로젝트 메타데이터
 ├── Assets/UI/
 │   ├── T_74Div_Insignia.png          # 제74보병사단 정식 컬러 부대 마크 (1024px RGBA)
 │   └── T_74Div_Insignia_Subdued.png  # 전투복 벨크로용 야전 위장 마크 (1024px RGBA)
@@ -31,13 +35,18 @@ KR-Cam/
 │   └── CH1_LEVEL_DESIGN.md  # Ch.1 해안 방파제·어촌 창고 평면도 및 시퀀스 트리거 가이드
 ├── Data/
 │   └── DT_Dialogue_Ch1.csv  # Ch.1 Scene 1~3 대본 (UE5 DataTable 임포트용)
-├── Source/KRCam/            # UE5 C++ 코어 모듈 초안
-│   ├── RCam/                # R-CAM 헬멧캠 상태 머신·배터리·HUD 데이터
-│   ├── UI/                  # WBP_RCamHUD용 UMG 위젯 C++ 베이스
-│   ├── Vehicle/             # 현마(K151) Spline 주행·방탄유리 균열 데칼 액터
-│   ├── Dialogue/            # 대사·무전 DataTable 구조체 및 자동 체이닝 WorldSubsystem
-│   ├── Chapters/            # Ch.1 Scene 1~3 진행 오케스트레이터(ACh1SequenceDirector)
-│   └── Team/                # 진영(Faction) 및 Ch.4 삼파전 대비 Team ID 정의
+├── Source/
+│   ├── KRCam.Target.cs      # UE5 Game 빌드 타겟
+│   ├── KRCamEditor.Target.cs# UE5 Editor 빌드 타겟
+│   └── KRCam/               # UE5 C++ 코어 모듈
+│       ├── KRCam.Build.cs   # 모듈 의존성 (UMG, AIModule, EnhancedInput 등)
+│       ├── KRCam.h / .cpp   # 모듈 진입점 및 LogKRCam 카테고리
+│       ├── RCam/            # R-CAM 헬멧캠 상태 머신·배터리·HUD 데이터
+│       ├── UI/              # WBP_RCamHUD용 UMG 위젯 C++ 베이스
+│       ├── Vehicle/         # 현마(K151) Spline 주행·방탄유리 균열 데칼 액터
+│       ├── Dialogue/        # 대사·무전 DataTable 구조체 및 자동 체이닝 WorldSubsystem
+│       ├── Chapters/        # Ch.1 Scene 1~3 진행 오케스트레이터(ACh1SequenceDirector)
+│       └── Team/            # 진영(Faction) 및 Ch.4 삼파전 대비 Team ID 정의
 ├── .gitignore               # UE5 전용 무시 규칙
 └── .gitattributes           # UE5 바이너리 에셋 Git LFS 규칙
 ```
@@ -48,5 +57,5 @@ KR-Cam/
    git lfs install
    git clone https://github.com/Miti89/KR-Cam.git
    ```
-2. Unreal Engine 5.4+에서 `KRCam` C++ 프로젝트를 생성하거나, 생성된 프로젝트의 `Source/KRCam/`에 본 저장소의 C++ 코어 모듈을 연결합니다.
+2. `KRCam.uproject`를 우클릭해 **Generate Visual Studio project files**를 실행한 뒤, 더블 클릭하여 Unreal Engine 5.4+ 에디터에서 엽니다 (빌드 팝업 시 **Yes** 선택).
 3. 상세 개발 순서와 마일스톤은 [`docs/PLAN.md`](docs/PLAN.md)를 참고하세요.
